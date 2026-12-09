@@ -5,9 +5,11 @@ import {
   updateAttachedRings,
   stepOreCentrifugalPhysics
 } from './core/physics.js';
+import { detectOreCollectorCollision } from './core/collision.js';
 import { FoundryRenderer } from './systems/foundryRenderer.js';
 import { Centrifuge } from './entities/centrifuge.js';
 import { OreSpawner } from './entities/ore.js';
+import { CollectorArc } from './entities/collector.js';
 
 /**
  * Core Game engine managing the HTML5 Canvas, animation loop, and rendering pipeline.
@@ -23,10 +25,24 @@ export class Game {
     this.currentLevelNumber = 1;
     this.foundryRenderer = new FoundryRenderer(this.logicalWidth, this.logicalHeight);
     this.centrifuges = [
-      new Centrifuge({ id: 1, label: 'DRUM 1', x: 600, y: 360, isActiveControl: true })
+      new Centrifuge({
+        id: 1,
+        label: 'DRUM 1',
+        x: 600,
+        y: 360,
+        isActiveControl: true,
+        rings: [
+          { id: 'ring-inner', radius: 158, thickness: 26, gearRatio: -0.5 },
+          { id: 'ring-outer', radius: 228, thickness: 28, gearRatio: 0.35 }
+        ]
+      })
     ];
     this.activeCentrifugeIndex = 0;
     this.oreSpawner = new OreSpawner();
+    this.collectors = [
+      new CollectorArc({ id: 'c1', centrifugeId: 1, ringId: 'ring-inner', targetType: 'iron', localAngle: 0, radius: 158 }),
+      new CollectorArc({ id: 'c2', centrifugeId: 1, ringId: 'ring-outer', targetType: 'gold', localAngle: Math.PI, radius: 228 })
+    ];
 
     this.running = false;
     this.rafId = null;
@@ -126,11 +142,29 @@ export class Game {
         applyRotationalPhysics(centrifuge, 0, dt);
         updateAttachedRings(centrifuge, dt);
       }
+      for (const collector of this.collectors) {
+        collector.update(dt);
+      }
       this.oreSpawner.update(dt, this.centrifuges);
       for (const ore of this.oreSpawner.ores) {
         const host = this.centrifuges.find((c) => c.id === ore.centrifugeId);
         stepOreCentrifugalPhysics(ore, host, dt);
+        const colResult = detectOreCollectorCollision(ore, host, this.collectors);
+        if (colResult) {
+          this.handleCollectorHit(colResult);
+        }
       }
+    }
+  }
+
+  handleCollectorHit({ kind, collector, ore }) {
+    ore.state = 'collected';
+    collector.triggerFlash(kind === 'correct');
+    if (kind === 'correct') {
+      collector.collectedCount++;
+      this.oreSpawner.collected[ore.type] = (this.oreSpawner.collected[ore.type] ?? 0) + 1;
+    } else {
+      this.triggerShake(5);
     }
   }
 
@@ -157,6 +191,13 @@ export class Game {
     this.foundryRenderer.render(ctx, this.elapsedTime, this.currentLevelNumber);
     for (let i = 0; i < this.centrifuges.length; i++) {
       this.centrifuges[i].render(ctx, this.elapsedTime, i === this.activeCentrifugeIndex);
+    }
+    for (const collector of this.collectors) {
+      const host = this.centrifuges.find((c) => c.id === collector.centrifugeId);
+      const ring = host?.rings.find((r) => r.id === collector.ringId);
+      if (host) {
+        collector.render(ctx, host.x, host.y, ring ? ring.angle : 0);
+      }
     }
     for (const ore of this.oreSpawner.ores) {
       const host = this.centrifuges.find((c) => c.id === ore.centrifugeId);
