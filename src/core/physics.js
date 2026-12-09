@@ -89,3 +89,82 @@ export function updateAttachedRings(centrifuge, dt) {
     ring.angle = normalizeAngle(ring.angle + ring.angularVelocity * dt);
   }
 }
+
+/**
+ * Advances an ore's centrifugal separation kinematics inside or exiting its host centrifuge.
+ */
+export function stepOreCentrifugalPhysics(ore, centrifuge, dt) {
+  if (!centrifuge || ore.state === 'collected' || ore.state === 'destroyed') return;
+
+  ore.age += dt;
+  const speed = Math.abs(centrifuge.angularVelocity);
+
+  if (ore.state === 'drum') {
+    // Channel ore smoothly toward the nearest extraction chute as drum spins
+    if (centrifuge.chuteAngles.length > 0 && speed > 0.2) {
+      let nearestChute = centrifuge.chuteAngles[0];
+      let bestDiff = Infinity;
+      for (const ca of centrifuge.chuteAngles) {
+        const diff = Math.abs(shortestAngleDiff(ore.localAngle, ca));
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          nearestChute = ca;
+        }
+      }
+      const alignDiff = shortestAngleDiff(ore.localAngle, nearestChute);
+      ore.localAngle += alignDiff * Math.min(1, dt * (1.8 + speed * 0.45));
+    }
+
+    if (speed >= PHYSICS_CONFIG.centrifugalThreshold) {
+      const accel = computeCentrifugalAcceleration(
+        centrifuge.angularVelocity,
+        ore.radialRadius,
+        ore.spec.density
+      );
+      ore.radialVelocity = Math.min(
+        PHYSICS_CONFIG.maxRadialSpeed,
+        ore.radialVelocity + accel * dt
+      );
+      ore.radialRadius += ore.radialVelocity * dt;
+    } else {
+      // Insufficient centrifugal force: viscous molten crucible pulls ore inward
+      ore.radialVelocity *= Math.pow(0.25, dt);
+      const targetRestRadius = 38;
+      ore.radialRadius += (targetRestRadius - ore.radialRadius) * Math.min(1, dt * 2.5);
+    }
+
+    ore.syncPositionFromCentrifuge(centrifuge);
+    ore.primed =
+      speed >= PHYSICS_CONFIG.centrifugalThreshold &&
+      ore.radialRadius >= centrifuge.drumRadius * 0.62;
+
+    if (ore.radialRadius >= centrifuge.drumRadius - 6) {
+      if (centrifuge.isAngleInChute(ore.worldAngle)) {
+        ore.state = 'ejecting';
+        ore.primed = false;
+        ore.radialVelocity = Math.max(185, Math.min(275, 155 + speed * 20 * ore.spec.density));
+        ore.recordTrailPoint();
+      } else {
+        // Blocked by drum wall until aligned with an extraction chute
+        ore.radialRadius = centrifuge.drumRadius - 8;
+        ore.radialVelocity = 0;
+        ore.syncPositionFromCentrifuge(centrifuge);
+      }
+    }
+    return;
+  }
+
+  if (ore.state === 'ejecting') {
+    ore.radialRadius += ore.radialVelocity * dt;
+    const pos = polarToCartesian(centrifuge.x, centrifuge.y, ore.radialRadius, ore.worldAngle);
+    ore.x = pos.x;
+    ore.y = pos.y;
+    ore.recordTrailPoint();
+
+    // Containment boundary safety check
+    if (ore.radialRadius > centrifuge.outerRadius + 26) {
+      ore.state = 'destroyed';
+      ore.exitReason = 'escaped';
+    }
+  }
+}

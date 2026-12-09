@@ -1,6 +1,10 @@
 import { CANVAS_CONFIG, COLORS } from './config.js';
 import { GAME_STATES, GameStateManager } from './core/gameState.js';
-import { applyRotationalPhysics, updateAttachedRings } from './core/physics.js';
+import {
+  applyRotationalPhysics,
+  updateAttachedRings,
+  stepOreCentrifugalPhysics
+} from './core/physics.js';
 import { FoundryRenderer } from './systems/foundryRenderer.js';
 import { Centrifuge } from './entities/centrifuge.js';
 import { OreSpawner } from './entities/ore.js';
@@ -123,6 +127,10 @@ export class Game {
         updateAttachedRings(centrifuge, dt);
       }
       this.oreSpawner.update(dt, this.centrifuges);
+      for (const ore of this.oreSpawner.ores) {
+        const host = this.centrifuges.find((c) => c.id === ore.centrifugeId);
+        stepOreCentrifugalPhysics(ore, host, dt);
+      }
     }
   }
 
