@@ -1,4 +1,5 @@
 import { CANVAS_CONFIG, COLORS } from './config.js';
+import { GAME_STATES, GameStateManager } from './core/gameState.js';
 
 /**
  * Core Game engine managing the HTML5 Canvas, animation loop, and rendering pipeline.
@@ -10,6 +11,9 @@ export class Game {
     this.logicalWidth = CANVAS_CONFIG.logicalWidth;
     this.logicalHeight = CANVAS_CONFIG.logicalHeight;
 
+    this.stateManager = new GameStateManager(GAME_STATES.MAIN_MENU);
+    this.currentLevelNumber = 1;
+
     this.running = false;
     this.rafId = null;
     this.lastTimestamp = 0;
@@ -18,6 +22,27 @@ export class Game {
     this.screenShake = 0;
 
     this.resizeCanvas();
+  }
+
+  get state() {
+    return this.stateManager.current;
+  }
+
+  startLevel(levelNum = 1) {
+    this.currentLevelNumber = levelNum === 2 ? 2 : 1;
+    this.stateManager.setState(this.stateManager.getPlayingStateForLevel(this.currentLevelNumber));
+  }
+
+  togglePause() {
+    return this.stateManager.togglePause();
+  }
+
+  returnToMenu() {
+    this.stateManager.setState(GAME_STATES.MAIN_MENU);
+  }
+
+  openLevelSelect() {
+    this.stateManager.setState(GAME_STATES.LEVEL_SELECT);
   }
 
   /**

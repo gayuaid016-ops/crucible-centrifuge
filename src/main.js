@@ -11,12 +11,14 @@ function bootstrap() {
   const menu = new MenuController({
     onStartLevel: (levelNum) => {
       menu.hideAllMenuOverlays();
-      game.startLevel?.(levelNum);
+      game.startLevel(levelNum);
     },
     onShowLevelSelect: () => {
+      game.openLevelSelect();
       menu.showLevelSelect();
     },
     onBackToMenu: () => {
+      game.returnToMenu();
       menu.showMainMenu();
     }
   });
