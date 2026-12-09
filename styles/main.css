@@ -666,17 +666,34 @@ kbd {
 }
 
 @media (max-width: 600px) {
+  .stage-container {
+    padding: 6px;
+  }
+
   .metric-card {
-    min-width: 78px;
-    padding: 4px 8px;
+    min-width: 72px;
+    padding: 4px 7px;
+  }
+
+  .metric-progress-card {
+    min-width: 150px;
   }
 
   .metric-value {
-    font-size: 0.88rem;
+    font-size: 0.85rem;
   }
 
   .hud-btn {
     padding: 5px 8px;
     font-size: 0.68rem;
+  }
+
+  .foundry-panel {
+    padding: 16px;
+  }
+
+  .menu-stats-strip {
+    flex-direction: column;
+    gap: 8px;
   }
 }
