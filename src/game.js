@@ -10,7 +10,7 @@ import { FoundryRenderer } from './systems/foundryRenderer.js';
 import { Centrifuge } from './entities/centrifuge.js';
 import { OreSpawner } from './entities/ore.js';
 import { CollectorArc } from './entities/collector.js';
-import { Gear, renderGearCouplingLinks } from './entities/gear.js';
+import { Gear, renderGearCouplingLinks, updateGearNetwork } from './entities/gear.js';
 
 /**
  * Core Game engine managing the HTML5 Canvas, animation loop, and rendering pipeline.
@@ -144,6 +144,10 @@ export class Game {
     if (this.stateManager.isPlaying()) {
       for (const centrifuge of this.centrifuges) {
         applyRotationalPhysics(centrifuge, 0, dt);
+      }
+      const activeCentrifuge = this.centrifuges[this.activeCentrifugeIndex];
+      updateGearNetwork(this.gears, this.centrifuges, activeCentrifuge?.id ?? 1, dt);
+      for (const centrifuge of this.centrifuges) {
         updateAttachedRings(centrifuge, dt);
       }
       for (const collector of this.collectors) {

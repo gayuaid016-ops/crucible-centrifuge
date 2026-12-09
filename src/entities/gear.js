@@ -122,3 +122,52 @@ export function renderGearCouplingLinks(ctx, gears, centrifuges) {
   ctx.setLineDash([]);
   ctx.restore();
 }
+
+/**
+ * Updates all gear rotations and transfers angular momentum across coupled centrifuges.
+ */
+export function updateGearNetwork(gears, centrifuges, activeCentrifugeId, dt) {
+  for (const gear of gears) {
+    const driver = centrifuges.find((c) => c.id === gear.driverCentrifugeId);
+    if (!driver) continue;
+
+    gear.angularVelocity = driver.angularVelocity * gear.gearRatio;
+    gear.rotate(dt);
+
+    if (gear.targetCentrifugeId && gear.transferRatio !== 0) {
+      const target = centrifuges.find((c) => c.id === gear.targetCentrifugeId);
+      if (!target) continue;
+
+      // Active centrifuge drives its coupled neighbor; otherwise equalize smoothly
+      const couplingRate = driver.id === activeCentrifugeId ? 5.5 : 2.2;
+      const desiredTargetOmega = driver.angularVelocity * gear.transferRatio;
+      const blend = Math.min(1, dt * couplingRate);
+      target.angularVelocity += (desiredTargetOmega - target.angularVelocity) * blend;
+
+      const maxVel = target.maxVelocity ?? 7.5;
+      if (target.angularVelocity > maxVel) target.angularVelocity = maxVel;
+      if (target.angularVelocity < -maxVel) target.angularVelocity = -maxVel;
+    }
+  }
+}
+
+/**
+ * Immediately transfers an angular velocity impulse across coupled gears (used by mouse drag).
+ */
+export function propagateMomentumImpulse(sourceCentrifugeId, deltaVelocity, gears, centrifuges) {
+  for (const gear of gears) {
+    if (gear.driverCentrifugeId === sourceCentrifugeId && gear.targetCentrifugeId && gear.transferRatio !== 0) {
+      const target = centrifuges.find((c) => c.id === gear.targetCentrifugeId);
+      if (!target) continue;
+      target.angularVelocity += deltaVelocity * gear.transferRatio * 0.85;
+      const maxVel = target.maxVelocity ?? 7.5;
+      target.angularVelocity = Math.max(-maxVel, Math.min(maxVel, target.angularVelocity));
+    } else if (gear.targetCentrifugeId === sourceCentrifugeId && gear.transferRatio !== 0) {
+      const driver = centrifuges.find((c) => c.id === gear.driverCentrifugeId);
+      if (!driver) continue;
+      driver.angularVelocity += (deltaVelocity / gear.transferRatio) * 0.85;
+      const maxVel = driver.maxVelocity ?? 7.5;
+      driver.angularVelocity = Math.max(-maxVel, Math.min(maxVel, driver.angularVelocity));
+    }
+  }
+}
