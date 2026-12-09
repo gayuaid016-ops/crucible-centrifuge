@@ -16,6 +16,7 @@ import {
   propagateMomentumImpulse
 } from './entities/gear.js';
 import { createLevel1 } from './levels/level1.js';
+import { createLevel2 } from './levels/level2.js';
 
 /**
  * Core Game engine managing the HTML5 Canvas, animation loop, and rendering pipeline.
@@ -148,7 +149,7 @@ export class Game {
   }
 
   startLevel(levelNum = 1) {
-    const config = createLevel1();
+    const config = levelNum === 2 ? createLevel2() : createLevel1();
     this.loadLevelConfig(config);
     this.stateManager.setState(this.stateManager.getPlayingStateForLevel(config.levelNumber));
   }
