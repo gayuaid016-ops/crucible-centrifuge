@@ -1,5 +1,5 @@
 import { ORE_TYPES } from '../config.js';
-import { ScoringSystem } from './scoring.js';
+import { ScoringSystem } from '../systems/scoring.js';
 
 /**
  * Synchronizes game telemetry, ore progress, timer, rotation indicator, and toast alerts with the DOM HUD.
