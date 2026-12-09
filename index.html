@@ -90,7 +90,7 @@
 
           <div id="menu-best-stats" class="menu-stats-strip">
             <div class="stat-pill"><span>BEST SCORE</span><strong id="menu-best-score">0</strong></div>
-            <div class="stat-pill"><span>UNLOCKED</span><strong id="menu-unlocked-level">LEVEL 1</strong></div>
+            <div class="stat-pill"><span>UNLOCKED</span><strong id="menu-unlocked-level">LEVEL 1 / 10</strong></div>
           </div>
         </div>
       </section>
@@ -99,45 +99,11 @@
       <section id="screen-level-select" class="overlay-screen hidden" aria-label="Level Selection">
         <div class="panel foundry-panel level-panel">
           <div class="panel-header">
-            <span class="crest-code">SMELTING HALLS</span>
+            <span class="crest-code">SMELTING HALLS // STAGES 01–10</span>
             <h2>SELECT FOUNDRY STAGE</h2>
           </div>
 
-          <div class="level-cards">
-            <article class="level-card" data-level="1">
-              <div class="level-card-head">
-                <span class="level-badge">STAGE 01</span>
-                <span class="diff-badge diff-guided">GUIDED</span>
-              </div>
-              <h3>GUIDED FOUNDRY</h3>
-              <p>Single primary crucible drum with dual concentric collector rings. Learn centrifugal ejection, gear coupling, and slag evasion.</p>
-              <ul class="level-specs">
-                <li>Ores: Ignis Iron (Fe) &amp; Aurum Gold (Au)</li>
-                <li>Time Limit: 90s | Quota: 10 Ores</li>
-              </ul>
-              <div class="level-card-meta">
-                <span>Best: <strong id="lvl1-best-score">0</strong></span>
-                <button id="btn-play-level-1" class="btn btn-primary btn-sm" type="button">DEPLOY STAGE 1</button>
-              </div>
-            </article>
-
-            <article id="level-card-2" class="level-card" data-level="2">
-              <div class="level-card-head">
-                <span class="level-badge">STAGE 02</span>
-                <span class="diff-badge diff-hard">HARD</span>
-              </div>
-              <h3>DUAL-TARGET FOUNDRY</h3>
-              <p>Two coupled centrifuge systems linked by a central gear train. Manage opposing momentum transfer, split lanes, and dense slag hazards.</p>
-              <ul class="level-specs">
-                <li>Ores: Iron (Fe), Gold (Au), Cobalt (Co)</li>
-                <li>Time Limit: 80s | Quota: 16 Ores</li>
-              </ul>
-              <div class="level-card-meta">
-                <span>Best: <strong id="lvl2-best-score">0</strong></span>
-                <button id="btn-play-level-2" class="btn btn-primary btn-sm" type="button">DEPLOY STAGE 2</button>
-              </div>
-            </article>
-          </div>
+          <div id="level-cards-grid" class="level-cards level-cards-grid"></div>
 
           <div class="panel-footer">
             <button id="btn-level-back" class="btn btn-secondary" type="button">BACK TO MENU</button>
@@ -159,7 +125,7 @@
               <ul>
                 <li><strong>Centrifugal Force:</strong> Spin a drum rapidly to fling molten ores outward through extraction chutes.</li>
                 <li><strong>Coupled Gears:</strong> Rotating a drum transfers opposite-direction momentum to collector rings and paired centrifuges.</li>
-                <li><strong>Ore Matching:</strong> Guide each ore into its color-matched collector pocket (Fe Red, Au Gold, Co Cyan).</li>
+                <li><strong>Ore Matching:</strong> Guide each ore into its color-matched collector pocket (Fe Red, Ti Green, Au Gold, Co Cyan, Mi Violet).</li>
                 <li><strong>Cooling Slag Crusts:</strong> Avoid dark obsidian slag crusts. Impacts fracture crucible integrity and deduct score.</li>
               </ul>
             </div>
@@ -170,7 +136,7 @@
                 <div><kbd>A</kbd> / <kbd>←</kbd></div><div>Spin Anticlockwise</div>
                 <div><kbd>D</kbd> / <kbd>→</kbd></div><div>Spin Clockwise</div>
                 <div><kbd>Mouse Drag</kbd></div><div>Grab &amp; Spin Any Drum Directly</div>
-                <div><kbd>Tab</kbd> / <kbd>1</kbd> <kbd>2</kbd></div><div>Switch Active Drum (Stage 2)</div>
+                <div><kbd>Tab</kbd> / <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></div><div>Switch Active Drum</div>
                 <div><kbd>Space</kbd></div><div>Pause / Resume</div>
                 <div><kbd>R</kbd></div><div>Instant Restart</div>
                 <div><kbd>Esc</kbd></div><div>Return to Main Menu</div>
@@ -239,15 +205,15 @@
         <div class="panel foundry-panel compact-panel victory-panel">
           <span class="crest-code">MASTER SMELTER // G1531</span>
           <h2>FOUNDRY MASTERED</h2>
-          <p class="panel-desc">Both molten-slag centrifuge stages purified under extreme thermal pressure.</p>
+          <p class="panel-desc">All 10 molten-slag centrifuge stages purified under extreme thermal pressure.</p>
           <div class="result-stats">
-            <div class="result-row"><span>Stage 2 Score</span><strong id="victory-score">0</strong></div>
+            <div class="result-row"><span>Stage 10 Score</span><strong id="victory-score">0</strong></div>
             <div class="result-row"><span>Combined High Score</span><strong id="victory-total-score">0</strong></div>
             <div class="result-row"><span>Time Remaining</span><strong id="victory-time">00:00</strong></div>
             <div class="result-row"><span>Purity Accuracy</span><strong id="victory-accuracy">100%</strong></div>
           </div>
           <div class="menu-buttons">
-            <button id="btn-victory-replay" class="btn btn-primary" type="button">REPLAY STAGE 2</button>
+            <button id="btn-victory-replay" class="btn btn-primary" type="button">REPLAY STAGE 10</button>
             <button id="btn-victory-levels" class="btn btn-secondary" type="button">STAGE SELECT</button>
             <button id="btn-victory-menu" class="btn btn-secondary" type="button">MAIN MENU</button>
           </div>

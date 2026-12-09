@@ -34,9 +34,15 @@ export class FoundryRenderer {
     const w = this.width;
     const h = this.height;
 
-    // Deep industrial base gradient
+    // Deep industrial base gradient themed by foundry tier
+    const tierColors = [
+      '#25140e', '#2b130d', '#28170e', '#2c1412',
+      '#1e1526', '#161b26', '#2b1218', '#221226',
+      '#30100a', '#381208'
+    ];
+    const centerTint = tierColors[Math.max(0, Math.min(tierColors.length - 1, levelNum - 1))];
     const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 60, w * 0.5, h * 0.5, w * 0.72);
-    bg.addColorStop(0, levelNum === 2 ? '#2b130d' : '#25140e');
+    bg.addColorStop(0, centerTint);
     bg.addColorStop(0.58, '#140e0d');
     bg.addColorStop(1, COLORS.bgDeep);
     ctx.fillStyle = bg;

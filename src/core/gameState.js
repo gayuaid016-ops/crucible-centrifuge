@@ -1,22 +1,28 @@
+import { GAME_META } from '../config.js';
+
 /**
  * Finite State Machine for G1531: Crucible Centrifuge.
- * Covers all 10 required game states and clean transitions.
+ * Supports Main Menu, Level Selection, Playing/Paused/Completed states for Levels 1–10,
+ * Game Over, and Final Victory.
  */
 
-export const GAME_STATES = Object.freeze({
+const stateEntries = {
   MAIN_MENU: 'MAIN_MENU',
   LEVEL_SELECT: 'LEVEL_SELECT',
-  LEVEL_1_PLAYING: 'LEVEL_1_PLAYING',
-  LEVEL_1_PAUSED: 'LEVEL_1_PAUSED',
-  LEVEL_1_COMPLETED: 'LEVEL_1_COMPLETED',
-  LEVEL_2_PLAYING: 'LEVEL_2_PLAYING',
-  LEVEL_2_PAUSED: 'LEVEL_2_PAUSED',
-  LEVEL_2_COMPLETED: 'LEVEL_2_COMPLETED',
   GAME_OVER: 'GAME_OVER',
   FINAL_VICTORY: 'FINAL_VICTORY'
-});
+};
+
+for (let level = 1; level <= GAME_META.totalLevels; level++) {
+  stateEntries[`LEVEL_${level}_PLAYING`] = `LEVEL_${level}_PLAYING`;
+  stateEntries[`LEVEL_${level}_PAUSED`] = `LEVEL_${level}_PAUSED`;
+  stateEntries[`LEVEL_${level}_COMPLETED`] = `LEVEL_${level}_COMPLETED`;
+}
+
+export const GAME_STATES = Object.freeze(stateEntries);
 
 const VALID_STATES = new Set(Object.values(GAME_STATES));
+const LEVEL_STATE_REGEX = /^LEVEL_(\d+)_(PLAYING|PAUSED|COMPLETED)$/;
 
 export class GameStateManager {
   constructor(initialState = GAME_STATES.MAIN_MENU) {
@@ -39,8 +45,10 @@ export class GameStateManager {
     this.previous = this.current;
     this.current = nextState;
 
-    if (nextState === GAME_STATES.LEVEL_1_PLAYING) this.activeLevel = 1;
-    if (nextState === GAME_STATES.LEVEL_2_PLAYING) this.activeLevel = 2;
+    const match = LEVEL_STATE_REGEX.exec(nextState);
+    if (match) {
+      this.activeLevel = Number(match[1]);
+    }
 
     for (const listener of this.listeners) {
       listener(this.current, this.previous);
@@ -48,50 +56,47 @@ export class GameStateManager {
   }
 
   isPlaying() {
-    return (
-      this.current === GAME_STATES.LEVEL_1_PLAYING ||
-      this.current === GAME_STATES.LEVEL_2_PLAYING
-    );
+    const match = LEVEL_STATE_REGEX.exec(this.current);
+    return Boolean(match && match[2] === 'PLAYING');
   }
 
   isPaused() {
-    return (
-      this.current === GAME_STATES.LEVEL_1_PAUSED ||
-      this.current === GAME_STATES.LEVEL_2_PAUSED
-    );
+    const match = LEVEL_STATE_REGEX.exec(this.current);
+    return Boolean(match && match[2] === 'PAUSED');
   }
 
   isInLevel() {
     return this.isPlaying() || this.isPaused();
   }
 
+  clampLevel(levelNum) {
+    const n = Number(levelNum) || 1;
+    return Math.max(1, Math.min(GAME_META.totalLevels, Math.floor(n)));
+  }
+
   getPlayingStateForLevel(levelNum) {
-    return levelNum === 2 ? GAME_STATES.LEVEL_2_PLAYING : GAME_STATES.LEVEL_1_PLAYING;
+    return GAME_STATES[`LEVEL_${this.clampLevel(levelNum)}_PLAYING`];
   }
 
   getPausedStateForLevel(levelNum) {
-    return levelNum === 2 ? GAME_STATES.LEVEL_2_PAUSED : GAME_STATES.LEVEL_1_PAUSED;
+    return GAME_STATES[`LEVEL_${this.clampLevel(levelNum)}_PAUSED`];
   }
 
   getCompletedStateForLevel(levelNum) {
-    return levelNum === 2 ? GAME_STATES.LEVEL_2_COMPLETED : GAME_STATES.LEVEL_1_COMPLETED;
+    return GAME_STATES[`LEVEL_${this.clampLevel(levelNum)}_COMPLETED`];
   }
 
   togglePause() {
-    if (this.current === GAME_STATES.LEVEL_1_PLAYING) {
-      this.setState(GAME_STATES.LEVEL_1_PAUSED);
+    const match = LEVEL_STATE_REGEX.exec(this.current);
+    if (!match) return false;
+    const level = Number(match[1]);
+    const phase = match[2];
+    if (phase === 'PLAYING') {
+      this.setState(this.getPausedStateForLevel(level));
       return true;
     }
-    if (this.current === GAME_STATES.LEVEL_1_PAUSED) {
-      this.setState(GAME_STATES.LEVEL_1_PLAYING);
-      return true;
-    }
-    if (this.current === GAME_STATES.LEVEL_2_PLAYING) {
-      this.setState(GAME_STATES.LEVEL_2_PAUSED);
-      return true;
-    }
-    if (this.current === GAME_STATES.LEVEL_2_PAUSED) {
-      this.setState(GAME_STATES.LEVEL_2_PLAYING);
+    if (phase === 'PAUSED') {
+      this.setState(this.getPlayingStateForLevel(level));
       return true;
     }
     return false;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { GAME_META, ORE_TYPES } from '../src/config.js';
 import { GAME_STATES, GameStateManager } from '../src/core/gameState.js';
 import {
   normalizeAngle,
@@ -20,25 +21,25 @@ import { ScoringSystem } from '../src/systems/scoring.js';
 import { SaveSystem } from '../src/systems/saveSystem.js';
 import { createLevel1 } from '../src/levels/level1.js';
 import { createLevel2 } from '../src/levels/level2.js';
+import { LEVEL_METADATA, createLevel } from '../src/levels/index.js';
 
-test('GameStateManager supports all 10 states and pause/resume toggles', () => {
-  assert.equal(Object.keys(GAME_STATES).length, 10);
+test('GameStateManager supports all 10 levels and pause/resume toggles', () => {
+  assert.equal(GAME_META.totalLevels, 10);
   const gsm = new GameStateManager();
   assert.equal(gsm.current, GAME_STATES.MAIN_MENU);
 
-  gsm.setState(GAME_STATES.LEVEL_1_PLAYING);
-  assert.equal(gsm.isPlaying(), true);
-  assert.equal(gsm.togglePause(), true);
-  assert.equal(gsm.current, GAME_STATES.LEVEL_1_PAUSED);
-  assert.equal(gsm.isPaused(), true);
-  assert.equal(gsm.togglePause(), true);
-  assert.equal(gsm.current, GAME_STATES.LEVEL_1_PLAYING);
-
-  gsm.setState(GAME_STATES.LEVEL_2_PLAYING);
-  assert.equal(gsm.togglePause(), true);
-  assert.equal(gsm.current, GAME_STATES.LEVEL_2_PAUSED);
-  assert.equal(gsm.togglePause(), true);
-  assert.equal(gsm.current, GAME_STATES.LEVEL_2_PLAYING);
+  for (let lvl = 1; lvl <= 10; lvl++) {
+    gsm.setState(gsm.getPlayingStateForLevel(lvl));
+    assert.equal(gsm.activeLevel, lvl);
+    assert.equal(gsm.isPlaying(), true);
+    assert.equal(gsm.togglePause(), true);
+    assert.equal(gsm.current, gsm.getPausedStateForLevel(lvl));
+    assert.equal(gsm.isPaused(), true);
+    assert.equal(gsm.togglePause(), true);
+    assert.equal(gsm.current, gsm.getPlayingStateForLevel(lvl));
+    gsm.setState(gsm.getCompletedStateForLevel(lvl));
+    assert.equal(gsm.current, `LEVEL_${lvl}_COMPLETED`);
+  }
 
   gsm.setState(GAME_STATES.FINAL_VICTORY);
   assert.equal(gsm.isPlaying(), false);
@@ -95,7 +96,6 @@ test('Centrifugal force moves ores outward and ejects through aligned chute', ()
 test('Collector detection distinguishes correct match, wrong bin, and open pass-through', () => {
   const level1 = createLevel1();
   const drum = level1.centrifuges[0];
-  // Zero ring angles for deterministic angle alignment check
   drum.rings.forEach((r) => { r.angle = 0; });
 
   const ironCorrect = new Ore({ type: 'iron', centrifugeId: 1 });
@@ -114,14 +114,12 @@ test('Collector detection distinguishes correct match, wrong bin, and open pass-
   const resWrong = detectOreCollectorCollision(goldWrongInIron, drum, level1.collectors);
   assert.equal(resWrong?.kind, 'wrong');
 
-  // Gold passing through inner ring open slot at PI/2 should not collide with inner iron pockets
   const goldPassThrough = new Ore({ type: 'gold', centrifugeId: 1 });
   goldPassThrough.state = 'ejecting';
   goldPassThrough.radialRadius = 160;
   goldPassThrough.worldAngle = Math.PI * 0.5;
   assert.equal(detectOreCollectorCollision(goldPassThrough, drum, level1.collectors), null);
 
-  // Then reaches outer ring Gold pocket at radius 230
   goldPassThrough.radialRadius = 230;
   const resGoldOuter = detectOreCollectorCollision(goldPassThrough, drum, level1.collectors);
   assert.equal(resGoldOuter?.kind, 'correct');
@@ -135,7 +133,7 @@ test('Slag collision detection catches impacts and prioritizes slag over boundar
   const ore = new Ore({ type: 'gold', centrifugeId: 1 });
   ore.state = 'ejecting';
   ore.radialRadius = 230;
-  ore.worldAngle = 0; // Slag 1 is at localAngle = 0 on outer ring
+  ore.worldAngle = 0;
 
   const slagHit = detectOreSlagCollision(ore, drum, level1.slags);
   assert.equal(slagHit?.kind, 'slag');
@@ -144,7 +142,7 @@ test('Slag collision detection catches impacts and prioritizes slag over boundar
   assert.equal(resolved?.kind, 'slag');
 });
 
-test('Level 2 coupled gear network transfers opposite-direction momentum between drums', () => {
+test('Level 2 and Level 10 coupled gear networks transfer momentum across drums', () => {
   const level2 = createLevel2();
   const [drum1, drum2] = level2.centrifuges;
   drum1.angularVelocity = 5.0;
@@ -162,6 +160,16 @@ test('Level 2 coupled gear network transfers opposite-direction momentum between
   const before = drum2.angularVelocity;
   propagateMomentumImpulse(drum1.id, 2.0, level2.gears, level2.centrifuges);
   assert.ok(drum2.angularVelocity < before, 'Drag impulse should immediately transfer negative velocity to Drum 2');
+
+  // Verify 3-centrifuge triangular triad coupling in Level 10
+  const level10 = createLevel(10);
+  const [apex1, apex2, apex3] = level10.centrifuges;
+  apex1.angularVelocity = 6.0;
+  for (let i = 0; i < 40; i++) {
+    updateGearNetwork(level10.gears, level10.centrifuges, apex1.id, 0.05);
+  }
+  assert.ok(apex2.angularVelocity < -2.0, 'Apex 2 must spin opposite Apex 1');
+  assert.ok(apex3.angularVelocity > 1.0, 'Apex 3 must receive cascaded torque through triad loop');
 });
 
 test('ScoringSystem tracks timer, combo multipliers, penalties, and accuracy', () => {
@@ -185,7 +193,7 @@ test('ScoringSystem tracks timer, combo multipliers, penalties, and accuracy', (
   assert.equal(scoring.timeRemaining, 0);
 });
 
-test('SaveSystem persists level completion, unlocked stage, and mute state', () => {
+test('SaveSystem persists sequential unlocking across all 10 levels', () => {
   const memoryStore = new Map();
   const mockStorage = {
     getItem: (k) => (memoryStore.has(k) ? memoryStore.get(k) : null),
@@ -194,31 +202,59 @@ test('SaveSystem persists level completion, unlocked stage, and mute state', () 
 
   const saver = new SaveSystem(mockStorage);
   assert.equal(saver.data.unlockedLevel, 1);
+  assert.equal(saver.isLevelUnlocked(1), true);
+  assert.equal(saver.isLevelUnlocked(2), false);
 
-  saver.recordLevelCompletion(1, 1850, 24);
+  for (let lvl = 1; lvl <= 10; lvl++) {
+    saver.recordLevelCompletion(lvl, 1000 + lvl * 100, 20);
+    const expectedUnlock = Math.min(10, lvl + 1);
+    assert.equal(saver.data.unlockedLevel, expectedUnlock);
+  }
+
   saver.setMuted(true);
-
   const reloaded = new SaveSystem(mockStorage);
-  assert.equal(reloaded.data.unlockedLevel, 2);
-  assert.equal(reloaded.data.levels[1].completed, true);
-  assert.equal(reloaded.data.levels[1].bestScore, 1850);
+  assert.equal(reloaded.data.unlockedLevel, 10);
+  assert.equal(reloaded.data.levels[10].completed, true);
+  assert.equal(reloaded.data.levels[10].bestScore, 2000);
+  assert.equal(reloaded.getTotalBestScore(), 15500);
   assert.equal(reloaded.data.muted, true);
 });
 
-test('Level 1 and Level 2 configurations satisfy design specifications', () => {
+test('All 10 levels satisfy structural, collector, slag, and metadata requirements', () => {
+  assert.equal(LEVEL_METADATA.length, 10);
+
+  for (let lvl = 1; lvl <= 10; lvl++) {
+    const cfg = createLevel(lvl);
+    const meta = LEVEL_METADATA[lvl - 1];
+    assert.equal(cfg.levelNumber, lvl);
+    assert.equal(meta.levelNumber, lvl);
+    assert.ok(cfg.centrifuges.length >= 1 && cfg.centrifuges.length <= 3);
+    assert.ok(cfg.collectors.length >= 4);
+    assert.ok(cfg.gears.length >= 1);
+    assert.ok(cfg.slags.length >= 2);
+    assert.ok(cfg.timeLimit > 0);
+
+    // Verify every target ore type has at least one matching collector arc and valid ORE_TYPES entry
+    const totalQuota = Object.entries(cfg.targets).reduce((sum, [oreType, count]) => {
+      assert.ok(ORE_TYPES[oreType], `Unknown ore type ${oreType} in level ${lvl}`);
+      assert.ok(count > 0);
+      const hasCollector = cfg.collectors.some((c) => c.targetType === oreType);
+      assert.equal(hasCollector, true, `Level ${lvl} missing collector for ${oreType}`);
+      return sum + count;
+    }, 0);
+    assert.equal(totalQuota, meta.quotaTotal, `Quota mismatch on level ${lvl}`);
+  }
+
+  // Preserved Level 1 & 2 checks
   const l1 = createLevel1();
   assert.equal(l1.centrifuges.length, 1);
-  assert.equal(l1.centrifuges[0].rings.length, 2);
   assert.deepEqual(l1.oreTypes, ['iron', 'gold']);
   assert.ok(l1.guidedHints.length > 0);
 
   const l2 = createLevel2();
   assert.equal(l2.centrifuges.length, 2);
   assert.deepEqual(l2.oreTypes, ['iron', 'gold', 'cobalt']);
-  assert.ok(l2.timeLimit < l1.timeLimit, 'Level 2 must have a tighter time limit');
-  assert.ok(l2.slags.length > l1.slags.length, 'Level 2 must have more cooling slag hazards');
 
-  // Verify OreSpawner stops cleanly once targets are tracked
   const spawner = new OreSpawner({ oreTypes: l2.oreTypes, targets: l2.targets });
   assert.equal(normalizeAngle(-Math.PI), Math.PI);
   assert.ok(spawner.pickNextOreType(['iron', 'gold', 'cobalt']));

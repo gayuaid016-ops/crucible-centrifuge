@@ -96,7 +96,8 @@ export class Ore {
     ctx.strokeStyle = this.spec.coreColor;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    const sides = this.type === 'gold' ? 6 : this.type === 'cobalt' ? 8 : 5;
+    const sidesMap = { iron: 5, titanium: 4, gold: 6, cobalt: 8, mithril: 7 };
+    const sides = sidesMap[this.type] ?? 5;
     for (let i = 0; i < sides; i++) {
       const a = (i * Math.PI * 2) / sides + this.age * 1.4;
       const r = this.radius * (i % 2 === 0 ? 1 : 0.86);

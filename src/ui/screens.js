@@ -73,8 +73,12 @@ export class ScreenController {
 
   showLevelComplete(levelNum, scoring) {
     this.hideAll();
+    const padded = String(levelNum).padStart(2, '0');
     if (this.el.completeTitle) {
-      this.el.completeTitle.textContent = `STAGE 0${levelNum} CLEARED`;
+      this.el.completeTitle.textContent = `STAGE ${padded} CLEARED`;
+    }
+    if (this.el.btnNextLevel) {
+      this.el.btnNextLevel.textContent = `PROCEED TO STAGE ${levelNum + 1}`;
     }
     if (this.el.completeScore) {
       this.el.completeScore.textContent = String(scoring.score);

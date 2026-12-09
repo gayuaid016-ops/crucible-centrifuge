@@ -146,7 +146,8 @@ body {
 .ore-progress-list {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-top: 2px;
 }
 
@@ -473,21 +474,57 @@ body {
 }
 
 /* Level Cards */
+.level-panel {
+  max-width: 1020px;
+}
+
 .level-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px;
   margin-bottom: 20px;
+}
+
+.level-cards-grid {
+  max-height: 56vh;
+  overflow-y: auto;
+  padding-right: 6px;
 }
 
 .level-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 18px;
+  gap: 8px;
+  padding: 15px;
   background: var(--bg-card);
   border: 1px solid var(--border-metal);
   border-radius: 8px;
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.level-card-locked {
+  opacity: 0.58;
+  border-style: dashed;
+}
+
+.level-card-cleared {
+  border-color: rgba(82, 224, 122, 0.5);
+}
+
+.level-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cleared-badge {
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(82, 224, 122, 0.18);
+  color: #7df09e;
+  border: 1px solid rgba(82, 224, 122, 0.45);
 }
 
 .level-card-head {
@@ -516,10 +553,51 @@ body {
   border: 1px solid rgba(82, 224, 122, 0.4);
 }
 
+.diff-standard {
+  background: rgba(56, 217, 255, 0.16);
+  color: #7ae5ff;
+  border: 1px solid rgba(56, 217, 255, 0.4);
+}
+
+.diff-moderate {
+  background: rgba(255, 202, 58, 0.16);
+  color: #ffd96b;
+  border: 1px solid rgba(255, 202, 58, 0.4);
+}
+
+.diff-challenging {
+  background: rgba(255, 138, 43, 0.18);
+  color: #ffad66;
+  border: 1px solid rgba(255, 138, 43, 0.45);
+}
+
 .diff-hard {
   background: rgba(255, 62, 48, 0.16);
   color: #ff7a70;
   border: 1px solid rgba(255, 62, 48, 0.45);
+}
+
+.diff-expert {
+  background: rgba(217, 102, 255, 0.18);
+  color: #e89eff;
+  border: 1px solid rgba(217, 102, 255, 0.45);
+}
+
+.diff-master {
+  background: linear-gradient(135deg, rgba(255, 98, 31, 0.25), rgba(217, 102, 255, 0.25));
+  color: #ffe38f;
+  border: 1px solid rgba(255, 202, 58, 0.55);
+}
+
+.btn-locked {
+  background: #1c1614;
+  color: #7d6d66;
+  border-color: #3a2f2b;
+  cursor: not-allowed;
+}
+
+.btn-locked:hover {
+  transform: none;
 }
 
 .level-card h3 {

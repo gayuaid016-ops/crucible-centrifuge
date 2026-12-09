@@ -138,15 +138,23 @@ export function updateGearNetwork(gears, centrifuges, activeCentrifugeId, dt) {
       const target = centrifuges.find((c) => c.id === gear.targetCentrifugeId);
       if (!target) continue;
 
-      // Active centrifuge drives its coupled neighbor; otherwise equalize smoothly
-      const couplingRate = driver.id === activeCentrifugeId ? 5.5 : 2.2;
-      const desiredTargetOmega = driver.angularVelocity * gear.transferRatio;
-      const blend = Math.min(1, dt * couplingRate);
-      target.angularVelocity += (desiredTargetOmega - target.angularVelocity) * blend;
+      if (target.id === activeCentrifugeId && driver.id !== activeCentrifugeId) {
+        // Reverse propagation when player actively drives the target centrifuge
+        const desiredDriverOmega = target.angularVelocity / gear.transferRatio;
+        const blend = Math.min(1, dt * 5.0);
+        driver.angularVelocity += (desiredDriverOmega - driver.angularVelocity) * blend;
+        const maxDriverVel = driver.maxVelocity ?? 7.5;
+        driver.angularVelocity = Math.max(-maxDriverVel, Math.min(maxDriverVel, driver.angularVelocity));
+      } else {
+        // Active driver drives its coupled neighbor; otherwise equalize smoothly
+        const couplingRate = driver.id === activeCentrifugeId ? 5.5 : 2.6;
+        const desiredTargetOmega = driver.angularVelocity * gear.transferRatio;
+        const blend = Math.min(1, dt * couplingRate);
+        target.angularVelocity += (desiredTargetOmega - target.angularVelocity) * blend;
 
-      const maxVel = target.maxVelocity ?? 7.5;
-      if (target.angularVelocity > maxVel) target.angularVelocity = maxVel;
-      if (target.angularVelocity < -maxVel) target.angularVelocity = -maxVel;
+        const maxVel = target.maxVelocity ?? 7.5;
+        target.angularVelocity = Math.max(-maxVel, Math.min(maxVel, target.angularVelocity));
+      }
     }
   }
 }

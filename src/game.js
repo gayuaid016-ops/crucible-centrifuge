@@ -1,4 +1,4 @@
-import { CANVAS_CONFIG, COLORS } from './config.js';
+import { CANVAS_CONFIG, COLORS, GAME_META } from './config.js';
 import { GAME_STATES, GameStateManager } from './core/gameState.js';
 import {
   applyRotationalPhysics,
@@ -18,8 +18,7 @@ import {
   updateGearNetwork,
   propagateMomentumImpulse
 } from './entities/gear.js';
-import { createLevel1 } from './levels/level1.js';
-import { createLevel2 } from './levels/level2.js';
+import { createLevel } from './levels/index.js';
 
 /**
  * Core Game engine managing the HTML5 Canvas, animation loop, and rendering pipeline.
@@ -48,7 +47,7 @@ export class Game {
     this.guidedHints = [];
     this.levelConfig = null;
 
-    this.loadLevelConfig(createLevel1());
+    this.loadLevelConfig(createLevel(1));
 
     this.input = new InputController(this.canvas, {
       canInteract: () => this.stateManager.isPlaying(),
@@ -185,7 +184,8 @@ export class Game {
   }
 
   startLevel(levelNum = 1) {
-    const config = levelNum === 2 ? createLevel2() : createLevel1();
+    const clamped = Math.max(1, Math.min(GAME_META.totalLevels, Math.floor(Number(levelNum) || 1)));
+    const config = createLevel(clamped);
     this.loadLevelConfig(config);
     this.stateManager.setState(this.stateManager.getPlayingStateForLevel(config.levelNumber));
   }
@@ -318,7 +318,7 @@ export class Game {
     this.audio.playLevelComplete();
     const completedState = this.stateManager.getCompletedStateForLevel(this.currentLevelNumber);
     this.stateManager.setState(completedState);
-    if (this.currentLevelNumber === 2) {
+    if (this.currentLevelNumber === GAME_META.totalLevels) {
       this.stateManager.setState(GAME_STATES.FINAL_VICTORY);
     }
     this.syncHud();

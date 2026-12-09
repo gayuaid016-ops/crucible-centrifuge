@@ -6,7 +6,8 @@ export const GAME_META = Object.freeze({
   id: 'G1531',
   title: 'Crucible Centrifuge',
   subtitle: 'Molten-Slag Separation Foundry',
-  version: '1.0.0',
+  version: '2.0.0',
+  totalLevels: 10,
   storageKey: 'g1531_crucible_centrifuge_save_v1'
 });
 
@@ -28,6 +29,8 @@ export const COLORS = Object.freeze({
   iron: '#ff5238',
   gold: '#ffca3a',
   cobalt: '#38d9ff',
+  titanium: '#4dff9e',
+  mithril: '#d966ff',
   slagCrust: '#2f292c',
   slagFissure: '#ff4800'
 });
@@ -42,6 +45,16 @@ export const ORE_TYPES = Object.freeze({
     coreColor: '#ffd4b8',
     density: 1.0,
     points: 100
+  },
+  titanium: {
+    id: 'titanium',
+    name: 'Void Titanium',
+    shortLabel: 'Ti',
+    color: '#4dff9e',
+    glowColor: '#98ffca',
+    coreColor: '#e4fff0',
+    density: 0.85,
+    points: 130
   },
   gold: {
     id: 'gold',
@@ -62,6 +75,16 @@ export const ORE_TYPES = Object.freeze({
     coreColor: '#e0faff',
     density: 1.45,
     points: 200
+  },
+  mithril: {
+    id: 'mithril',
+    name: 'Aether Mithril',
+    shortLabel: 'Mi',
+    color: '#d966ff',
+    glowColor: '#ebadff',
+    coreColor: '#fae8ff',
+    density: 1.65,
+    points: 250
   }
 });
 

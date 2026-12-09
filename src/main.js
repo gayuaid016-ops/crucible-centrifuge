@@ -1,4 +1,5 @@
 import { Game } from './game.js';
+import { GAME_META } from './config.js';
 import { GAME_STATES } from './core/gameState.js';
 import { SaveSystem } from './systems/saveSystem.js';
 import { MenuController } from './ui/menu.js';
@@ -36,7 +37,8 @@ function bootstrap() {
     },
     onNextLevel: () => {
       screens.hideAll();
-      game.startLevel(2);
+      const nextLevel = Math.min(GAME_META.totalLevels, game.currentLevelNumber + 1);
+      game.startLevel(nextLevel);
     },
     onLevelSelect: () => {
       screens.hideAll();
@@ -50,6 +52,10 @@ function bootstrap() {
 
   const menu = new MenuController({
     onStartLevel: (levelNum) => {
+      if (!saveSystem.isLevelUnlocked(levelNum)) {
+        hud.showToast(`STAGE ${levelNum} LOCKED — CLEAR STAGE ${levelNum - 1} FIRST`);
+        return;
+      }
       menu.hideAllMenuOverlays();
       screens.hideAll();
       game.audio.playClick();
@@ -77,15 +83,11 @@ function bootstrap() {
       screens.hideAll();
       menu.updateStats(saveSystem.data);
       menu.showLevelSelect();
-    } else if (nextState === GAME_STATES.LEVEL_1_PLAYING || nextState === GAME_STATES.LEVEL_2_PLAYING) {
+    } else if (game.stateManager.isPlaying()) {
       menu.hideAllMenuOverlays();
       screens.hideAll();
-    } else if (nextState === GAME_STATES.LEVEL_1_PAUSED || nextState === GAME_STATES.LEVEL_2_PAUSED) {
+    } else if (game.stateManager.isPaused()) {
       screens.showPause();
-    } else if (nextState === GAME_STATES.LEVEL_1_COMPLETED) {
-      saveSystem.recordLevelCompletion(1, game.scoring.score, game.scoring.timeRemaining);
-      menu.updateStats(saveSystem.data);
-      screens.showLevelComplete(1, game.scoring);
     } else if (nextState === GAME_STATES.GAME_OVER) {
       screens.showGameOver({
         reason: game.gameOverReason,
@@ -93,12 +95,22 @@ function bootstrap() {
         oreSpawner: game.oreSpawner
       });
     } else if (nextState === GAME_STATES.FINAL_VICTORY) {
-      saveSystem.recordLevelCompletion(2, game.scoring.score, game.scoring.timeRemaining);
+      saveSystem.recordLevelCompletion(GAME_META.totalLevels, game.scoring.score, game.scoring.timeRemaining);
       menu.updateStats(saveSystem.data);
       screens.showVictory({
         scoring: game.scoring,
         totalHighScore: saveSystem.getTotalBestScore()
       });
+    } else {
+      const match = /^LEVEL_(\d+)_COMPLETED$/.exec(nextState);
+      if (match) {
+        const clearedLevel = Number(match[1]);
+        if (clearedLevel < GAME_META.totalLevels) {
+          saveSystem.recordLevelCompletion(clearedLevel, game.scoring.score, game.scoring.timeRemaining);
+          menu.updateStats(saveSystem.data);
+          screens.showLevelComplete(clearedLevel, game.scoring);
+        }
+      }
     }
   });
 

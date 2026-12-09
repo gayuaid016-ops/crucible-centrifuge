@@ -1,23 +1,26 @@
 import { GAME_META } from '../config.js';
 
 /**
- * Persists level progression, high scores, best times, and audio settings in LocalStorage.
+ * Persists level progression (Levels 1-10), sequential unlocking, high scores,
+ * best times, and audio settings in LocalStorage.
  */
 export class SaveSystem {
   constructor(storage = null) {
     this.storage = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
     this.storageKey = GAME_META.storageKey;
+    this.totalLevels = GAME_META.totalLevels;
     this.data = this.load();
   }
 
   getDefaultData() {
+    const levels = {};
+    for (let i = 1; i <= this.totalLevels; i++) {
+      levels[i] = { completed: false, bestScore: 0, bestTimeRemaining: 0 };
+    }
     return {
       unlockedLevel: 1,
       muted: false,
-      levels: {
-        1: { completed: false, bestScore: 0, bestTimeRemaining: 0 },
-        2: { completed: false, bestScore: 0, bestTimeRemaining: 0 }
-      }
+      levels
     };
   }
 
@@ -29,13 +32,19 @@ export class SaveSystem {
       const raw = this.storage.getItem(this.storageKey);
       if (!raw) return defaults;
       const parsed = JSON.parse(raw);
+
+      const rawUnlocked = Number(parsed.unlockedLevel) || 1;
+      const unlockedLevel = Math.max(1, Math.min(this.totalLevels, Math.floor(rawUnlocked)));
+
+      const levels = {};
+      for (let i = 1; i <= this.totalLevels; i++) {
+        levels[i] = { ...defaults.levels[i], ...(parsed.levels?.[i] || {}) };
+      }
+
       return {
-        unlockedLevel: Number(parsed.unlockedLevel) >= 2 ? 2 : 1,
+        unlockedLevel,
         muted: Boolean(parsed.muted),
-        levels: {
-          1: { ...defaults.levels[1], ...(parsed.levels?.[1] || {}) },
-          2: { ...defaults.levels[2], ...(parsed.levels?.[2] || {}) }
-        }
+        levels
       };
     } catch {
       return defaults;
@@ -52,8 +61,12 @@ export class SaveSystem {
     }
   }
 
+  isLevelUnlocked(levelNum) {
+    return Number(levelNum) >= 1 && Number(levelNum) <= this.data.unlockedLevel;
+  }
+
   recordLevelCompletion(levelNum, score, timeRemaining) {
-    const key = levelNum === 2 ? 2 : 1;
+    const key = Math.max(1, Math.min(this.totalLevels, Math.floor(Number(levelNum) || 1)));
     const entry = this.data.levels[key];
     entry.completed = true;
     if (score > entry.bestScore) {
@@ -62,8 +75,8 @@ export class SaveSystem {
     if (timeRemaining > entry.bestTimeRemaining) {
       entry.bestTimeRemaining = Math.round(timeRemaining);
     }
-    if (key === 1 && this.data.unlockedLevel < 2) {
-      this.data.unlockedLevel = 2;
+    if (key < this.totalLevels && this.data.unlockedLevel <= key) {
+      this.data.unlockedLevel = key + 1;
     }
     this.save();
     return this.data;
@@ -75,6 +88,10 @@ export class SaveSystem {
   }
 
   getTotalBestScore() {
-    return (this.data.levels[1]?.bestScore || 0) + (this.data.levels[2]?.bestScore || 0);
+    let total = 0;
+    for (let i = 1; i <= this.totalLevels; i++) {
+      total += this.data.levels[i]?.bestScore || 0;
+    }
+    return total;
   }
 }

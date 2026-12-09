@@ -105,6 +105,8 @@ export class InputController {
         this.callbacks.onSelectCentrifuge?.(0);
       } else if (code === 'Digit2') {
         this.callbacks.onSelectCentrifuge?.(1);
+      } else if (code === 'Digit3') {
+        this.callbacks.onSelectCentrifuge?.(2);
       } else if (code === 'Tab') {
         this.callbacks.onCycleCentrifuge?.();
       }
