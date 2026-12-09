@@ -10,6 +10,7 @@ import { FoundryRenderer } from './systems/foundryRenderer.js';
 import { Centrifuge } from './entities/centrifuge.js';
 import { OreSpawner } from './entities/ore.js';
 import { CollectorArc } from './entities/collector.js';
+import { Gear, renderGearCouplingLinks } from './entities/gear.js';
 
 /**
  * Core Game engine managing the HTML5 Canvas, animation loop, and rendering pipeline.
@@ -42,6 +43,9 @@ export class Game {
     this.collectors = [
       new CollectorArc({ id: 'c1', centrifugeId: 1, ringId: 'ring-inner', targetType: 'iron', localAngle: 0, radius: 158 }),
       new CollectorArc({ id: 'c2', centrifugeId: 1, ringId: 'ring-outer', targetType: 'gold', localAngle: Math.PI, radius: 228 })
+    ];
+    this.gears = [
+      new Gear({ id: 'g1', x: 600 + 255 + 24, y: 360, radius: 28, teeth: 12, driverCentrifugeId: 1, gearRatio: -1.4 })
     ];
 
     this.running = false;
@@ -189,6 +193,10 @@ export class Game {
 
   renderScene(ctx) {
     this.foundryRenderer.render(ctx, this.elapsedTime, this.currentLevelNumber);
+    renderGearCouplingLinks(ctx, this.gears, this.centrifuges);
+    for (const gear of this.gears) {
+      gear.render(ctx);
+    }
     for (let i = 0; i < this.centrifuges.length; i++) {
       this.centrifuges[i].render(ctx, this.elapsedTime, i === this.activeCentrifugeIndex);
     }
