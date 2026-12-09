@@ -5,7 +5,7 @@ import {
   updateAttachedRings,
   stepOreCentrifugalPhysics
 } from './core/physics.js';
-import { detectOreCollectorCollision } from './core/collision.js';
+import { resolveOreCollisions } from './core/collision.js';
 import { FoundryRenderer } from './systems/foundryRenderer.js';
 import { Centrifuge } from './entities/centrifuge.js';
 import { OreSpawner } from './entities/ore.js';
@@ -164,15 +164,26 @@ export class Game {
       for (const ore of this.oreSpawner.ores) {
         const host = this.centrifuges.find((c) => c.id === ore.centrifugeId);
         stepOreCentrifugalPhysics(ore, host, dt);
-        const colResult = detectOreCollectorCollision(ore, host, this.collectors);
+        const colResult = resolveOreCollisions(ore, host, this.collectors, this.slags);
         if (colResult) {
-          this.handleCollectorHit(colResult);
+          this.handleOreCollision(colResult);
         }
       }
     }
   }
 
-  handleCollectorHit({ kind, collector, ore }) {
+  handleOreCollision(result) {
+    const { kind, collector, slag, ore } = result;
+    if (kind === 'slag') {
+      ore.state = 'destroyed';
+      slag?.triggerImpact();
+      this.triggerShake(8);
+      return;
+    }
+    if (kind === 'boundary') {
+      ore.state = 'destroyed';
+      return;
+    }
     ore.state = 'collected';
     collector.triggerFlash(kind === 'correct');
     if (kind === 'correct') {
