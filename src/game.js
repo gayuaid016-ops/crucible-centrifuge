@@ -10,6 +10,8 @@ import { resolveOreCollisions } from './core/collision.js';
 import { InputController } from './core/input.js';
 import { FoundryRenderer } from './systems/foundryRenderer.js';
 import { ScoringSystem } from './systems/scoring.js';
+import { AudioSystem } from './systems/audio.js';
+import { ParticleSystem } from './systems/particles.js';
 import { OreSpawner } from './entities/ore.js';
 import {
   renderGearCouplingLinks,
@@ -33,6 +35,8 @@ export class Game {
     this.currentLevelNumber = 1;
     this.foundryRenderer = new FoundryRenderer(this.logicalWidth, this.logicalHeight);
     this.scoring = new ScoringSystem();
+    this.audio = new AudioSystem();
+    this.particles = new ParticleSystem();
     this.hud = null;
     this.gameOverReason = '';
     this.centrifuges = [];
@@ -146,6 +150,7 @@ export class Game {
       maxInDrum: config.maxInDrum
     });
     this.scoring.reset(config.timeLimit);
+    this.particles.clear();
     this.gameOverReason = '';
 
     // Seed initial ore immediately so drum isn't empty at t=0
@@ -258,6 +263,7 @@ export class Game {
       this.screenShake = Math.max(0, this.screenShake - dt * 28);
     }
     this.foundryRenderer.update(dt);
+    this.particles.update(dt);
 
     if (this.stateManager.isPlaying()) {
       const expired = this.scoring.updateTimer(dt);
@@ -309,6 +315,7 @@ export class Game {
 
   triggerLevelComplete() {
     this.scoring.applyTimeBonus();
+    this.audio.playLevelComplete();
     const completedState = this.stateManager.getCompletedStateForLevel(this.currentLevelNumber);
     this.stateManager.setState(completedState);
     if (this.currentLevelNumber === 2) {
@@ -319,6 +326,7 @@ export class Game {
 
   triggerGameOver(reason) {
     this.gameOverReason = reason;
+    this.audio.playGameOver();
     this.stateManager.setState(GAME_STATES.GAME_OVER);
     this.syncHud();
   }
@@ -329,12 +337,15 @@ export class Game {
       ore.state = 'destroyed';
       slag?.triggerImpact();
       const penalty = this.scoring.recordSlagHit();
+      this.audio.playSlagImpact();
+      this.particles.emitSlagExplosion(ore.x, ore.y);
       this.hud?.showToast(`SLAG IMPACT! -${penalty} PTS | -20% INTEGRITY`);
       this.triggerShake(8);
       return;
     }
     if (kind === 'boundary') {
       ore.state = 'destroyed';
+      this.particles.emitBurst(ore.x, ore.y, '#ff7b29', 8, 30, 90);
       return;
     }
     ore.state = 'collected';
@@ -343,9 +354,13 @@ export class Game {
       collector.collectedCount++;
       this.oreSpawner.collected[ore.type] = (this.oreSpawner.collected[ore.type] ?? 0) + 1;
       const earned = this.scoring.recordCorrectCollection(ore.spec);
+      this.audio.playCollectSuccess();
+      this.particles.emitBurst(ore.x, ore.y, ore.spec.coreColor, 20, 65, 205);
       this.hud?.showToast(`${ore.spec.name} Separated! +${earned} PTS`, 1.1);
     } else {
       const penalty = this.scoring.recordWrongCollection();
+      this.audio.playCollectWrong();
+      this.particles.emitBurst(ore.x, ore.y, '#ff3e30', 14, 50, 150);
       this.hud?.showToast(`CONTAMINATED BIN! -${penalty} PTS`, 1.4);
       this.triggerShake(5);
     }
@@ -394,6 +409,7 @@ export class Game {
       const host = this.centrifuges.find((c) => c.id === ore.centrifugeId);
       ore.render(ctx, host, this.elapsedTime);
     }
+    this.particles.render(ctx);
 
     if (this.stateManager.isInLevel() && this.guidedHints.length > 0) {
       this.renderGuidedHints(ctx);

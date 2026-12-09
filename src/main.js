@@ -13,7 +13,10 @@ function bootstrap() {
     onTogglePause: () => game.togglePause(),
     onRestart: () => game.restartLevel(),
     onMenu: () => game.returnToMenu(),
-    onToggleMute: () => {}
+    onToggleMute: () => {
+      const muted = game.audio.toggleMute();
+      hud.setMuteLabel(muted);
+    }
   });
   game.attachHud(hud);
 
