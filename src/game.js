@@ -1,5 +1,6 @@
 import { CANVAS_CONFIG, COLORS } from './config.js';
 import { GAME_STATES, GameStateManager } from './core/gameState.js';
+import { FoundryRenderer } from './systems/foundryRenderer.js';
 
 /**
  * Core Game engine managing the HTML5 Canvas, animation loop, and rendering pipeline.
@@ -13,6 +14,7 @@ export class Game {
 
     this.stateManager = new GameStateManager(GAME_STATES.MAIN_MENU);
     this.currentLevelNumber = 1;
+    this.foundryRenderer = new FoundryRenderer(this.logicalWidth, this.logicalHeight);
 
     this.running = false;
     this.rafId = null;
@@ -105,6 +107,7 @@ export class Game {
     if (this.screenShake > 0) {
       this.screenShake = Math.max(0, this.screenShake - dt * 28);
     }
+    this.foundryRenderer.update(dt);
   }
 
   render() {
@@ -127,18 +130,6 @@ export class Game {
   }
 
   renderScene(ctx) {
-    const grad = ctx.createRadialGradient(
-      this.logicalWidth / 2,
-      this.logicalHeight / 2,
-      40,
-      this.logicalWidth / 2,
-      this.logicalHeight / 2,
-      this.logicalWidth * 0.65
-    );
-    grad.addColorStop(0, '#2a160f');
-    grad.addColorStop(0.6, '#150d0b');
-    grad.addColorStop(1, COLORS.bgDeep);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, this.logicalWidth, this.logicalHeight);
+    this.foundryRenderer.render(ctx, this.elapsedTime, this.currentLevelNumber);
   }
 }
