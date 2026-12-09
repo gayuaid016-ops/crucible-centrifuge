@@ -1,6 +1,8 @@
 import { Game } from './game.js';
+import { GAME_STATES } from './core/gameState.js';
 import { MenuController } from './ui/menu.js';
 import { HudController } from './ui/hud.js';
+import { ScreenController } from './ui/screens.js';
 
 function bootstrap() {
   const canvas = document.getElementById('game-canvas');
@@ -20,18 +22,50 @@ function bootstrap() {
   });
   game.attachHud(hud);
 
+  const screens = new ScreenController({
+    onResume: () => game.togglePause(),
+    onRestart: () => {
+      screens.hideAll();
+      game.restartLevel();
+    },
+    onMenu: () => {
+      screens.hideAll();
+      game.returnToMenu();
+    }
+  });
+
   const menu = new MenuController({
     onStartLevel: (levelNum) => {
       menu.hideAllMenuOverlays();
+      screens.hideAll();
+      game.audio.playClick();
       game.startLevel(levelNum);
     },
     onShowLevelSelect: () => {
+      game.audio.playClick();
       game.openLevelSelect();
       menu.showLevelSelect();
     },
     onBackToMenu: () => {
+      game.audio.playClick();
       game.returnToMenu();
       menu.showMainMenu();
+    }
+  });
+
+  game.stateManager.onChange((nextState) => {
+    game.syncHud();
+    if (nextState === GAME_STATES.MAIN_MENU) {
+      screens.hideAll();
+      menu.showMainMenu();
+    } else if (nextState === GAME_STATES.LEVEL_SELECT) {
+      screens.hideAll();
+      menu.showLevelSelect();
+    } else if (nextState === GAME_STATES.LEVEL_1_PLAYING || nextState === GAME_STATES.LEVEL_2_PLAYING) {
+      menu.hideAllMenuOverlays();
+      screens.hideAll();
+    } else if (nextState === GAME_STATES.LEVEL_1_PAUSED || nextState === GAME_STATES.LEVEL_2_PAUSED) {
+      screens.showPause();
     }
   });
 
