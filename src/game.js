@@ -6,6 +6,7 @@ import {
   stepOreCentrifugalPhysics
 } from './core/physics.js';
 import { resolveOreCollisions } from './core/collision.js';
+import { InputController } from './core/input.js';
 import { FoundryRenderer } from './systems/foundryRenderer.js';
 import { Centrifuge } from './entities/centrifuge.js';
 import { OreSpawner } from './entities/ore.js';
@@ -52,6 +53,18 @@ export class Game {
       new SlagCrust({ id: 's1', centrifugeId: 1, ringId: 'ring-outer', localAngle: 0, radius: 228, arcSpan: 0.55 })
     ];
 
+    this.input = new InputController(this.canvas, {
+      onTogglePause: () => this.togglePause(),
+      onRestart: () => {
+        if (this.stateManager.isInLevel() || this.state === GAME_STATES.GAME_OVER) {
+          this.restartLevel();
+        }
+      },
+      onReturnToMenu: () => this.returnToMenu(),
+      onSelectCentrifuge: (idx) => this.selectCentrifuge(idx),
+      onCycleCentrifuge: () => this.selectCentrifuge((this.activeCentrifugeIndex + 1) % this.centrifuges.length)
+    });
+
     this.running = false;
     this.rafId = null;
     this.lastTimestamp = 0;
@@ -64,6 +77,16 @@ export class Game {
 
   get state() {
     return this.stateManager.current;
+  }
+
+  selectCentrifuge(index) {
+    if (index >= 0 && index < this.centrifuges.length) {
+      this.activeCentrifugeIndex = index;
+    }
+  }
+
+  restartLevel() {
+    this.startLevel(this.currentLevelNumber);
   }
 
   startLevel(levelNum = 1) {
@@ -146,8 +169,11 @@ export class Game {
     this.foundryRenderer.update(dt);
 
     if (this.stateManager.isPlaying()) {
-      for (const centrifuge of this.centrifuges) {
-        applyRotationalPhysics(centrifuge, 0, dt);
+      const torqueDir = this.input.getTorqueDirection();
+      for (let i = 0; i < this.centrifuges.length; i++) {
+        const centrifuge = this.centrifuges[i];
+        const dir = i === this.activeCentrifugeIndex ? torqueDir : 0;
+        applyRotationalPhysics(centrifuge, dir, dt);
       }
       const activeCentrifuge = this.centrifuges[this.activeCentrifugeIndex];
       updateGearNetwork(this.gears, this.centrifuges, activeCentrifuge?.id ?? 1, dt);
