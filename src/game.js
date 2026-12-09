@@ -3,6 +3,7 @@ import { GAME_STATES, GameStateManager } from './core/gameState.js';
 import { applyRotationalPhysics, updateAttachedRings } from './core/physics.js';
 import { FoundryRenderer } from './systems/foundryRenderer.js';
 import { Centrifuge } from './entities/centrifuge.js';
+import { OreSpawner } from './entities/ore.js';
 
 /**
  * Core Game engine managing the HTML5 Canvas, animation loop, and rendering pipeline.
@@ -21,6 +22,7 @@ export class Game {
       new Centrifuge({ id: 1, label: 'DRUM 1', x: 600, y: 360, isActiveControl: true })
     ];
     this.activeCentrifugeIndex = 0;
+    this.oreSpawner = new OreSpawner();
 
     this.running = false;
     this.rafId = null;
@@ -120,6 +122,7 @@ export class Game {
         applyRotationalPhysics(centrifuge, 0, dt);
         updateAttachedRings(centrifuge, dt);
       }
+      this.oreSpawner.update(dt, this.centrifuges);
     }
   }
 
@@ -146,6 +149,10 @@ export class Game {
     this.foundryRenderer.render(ctx, this.elapsedTime, this.currentLevelNumber);
     for (let i = 0; i < this.centrifuges.length; i++) {
       this.centrifuges[i].render(ctx, this.elapsedTime, i === this.activeCentrifugeIndex);
+    }
+    for (const ore of this.oreSpawner.ores) {
+      const host = this.centrifuges.find((c) => c.id === ore.centrifugeId);
+      ore.render(ctx, host, this.elapsedTime);
     }
   }
 }

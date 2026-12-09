@@ -119,3 +119,87 @@ export class Ore {
     ctx.restore();
   }
 }
+
+/**
+ * Manages ore spawning queues and active crucible replenishment across centrifuges.
+ */
+export class OreSpawner {
+  constructor(options = {}) {
+    this.ores = [];
+    this.spawnInterval = options.spawnInterval ?? 1.9;
+    this.maxInDrum = options.maxInDrum ?? 3;
+    this.spawnTimer = 0.4;
+    this.oreTypes = options.oreTypes ?? ['iron', 'gold'];
+    this.typeCursor = 0;
+    this.targets = options.targets ?? { iron: 5, gold: 5 };
+    this.collected = {};
+    for (const t of Object.keys(this.targets)) {
+      this.collected[t] = 0;
+    }
+  }
+
+  reset(options = {}) {
+    this.ores = [];
+    this.spawnInterval = options.spawnInterval ?? this.spawnInterval;
+    this.maxInDrum = options.maxInDrum ?? this.maxInDrum;
+    this.oreTypes = options.oreTypes ?? this.oreTypes;
+    this.targets = options.targets ?? this.targets;
+    this.collected = {};
+    for (const t of Object.keys(this.targets)) {
+      this.collected[t] = 0;
+    }
+    this.spawnTimer = 0.25;
+    this.typeCursor = 0;
+  }
+
+  /**
+   * Selects the next needed ore type while prioritizing unfulfilled targets.
+   */
+  pickNextOreType(allowedTypes = this.oreTypes) {
+    const needed = allowedTypes.filter(
+      (t) => (this.collected[t] ?? 0) < (this.targets[t] ?? 0)
+    );
+    const pool = needed.length > 0 ? needed : allowedTypes;
+    const type = pool[this.typeCursor % pool.length];
+    this.typeCursor++;
+    return type;
+  }
+
+  spawnInCentrifuge(centrifuge, allowedTypes = this.oreTypes) {
+    const activeInDrum = this.ores.filter(
+      (o) => o.centrifugeId === centrifuge.id && o.state === 'drum'
+    );
+    if (activeInDrum.length >= this.maxInDrum) return null;
+
+    const type = this.pickNextOreType(allowedTypes);
+    // Align near a chute with a slight angular offset so player rotation matters
+    const chuteIdx = activeInDrum.length % centrifuge.chuteAngles.length;
+    const baseChute = centrifuge.chuteAngles[chuteIdx];
+    const offset = ((activeInDrum.length % 2 === 0 ? 1 : -1) * 0.22);
+    const orbitRadius = 32 + (activeInDrum.length % 3) * 10;
+
+    const ore = new Ore({
+      type,
+      centrifugeId: centrifuge.id,
+      localAngle: baseChute + offset,
+      orbitRadius
+    });
+    ore.syncPositionFromCentrifuge(centrifuge);
+    this.ores.push(ore);
+    return ore;
+  }
+
+  update(dt, centrifuges) {
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      this.spawnTimer = this.spawnInterval;
+      for (const centrifuge of centrifuges) {
+        const allowed = centrifuge.allowedOreTypes || this.oreTypes;
+        this.spawnInCentrifuge(centrifuge, allowed);
+      }
+    }
+
+    // Prune resolved ores
+    this.ores = this.ores.filter((o) => o.state !== 'collected' && o.state !== 'destroyed');
+  }
+}
