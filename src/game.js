@@ -11,6 +11,7 @@ import { Centrifuge } from './entities/centrifuge.js';
 import { OreSpawner } from './entities/ore.js';
 import { CollectorArc } from './entities/collector.js';
 import { Gear, renderGearCouplingLinks, updateGearNetwork } from './entities/gear.js';
+import { SlagCrust } from './entities/slag.js';
 
 /**
  * Core Game engine managing the HTML5 Canvas, animation loop, and rendering pipeline.
@@ -46,6 +47,9 @@ export class Game {
     ];
     this.gears = [
       new Gear({ id: 'g1', x: 600 + 255 + 24, y: 360, radius: 28, teeth: 12, driverCentrifugeId: 1, gearRatio: -1.4 })
+    ];
+    this.slags = [
+      new SlagCrust({ id: 's1', centrifugeId: 1, ringId: 'ring-outer', localAngle: 0, radius: 228, arcSpan: 0.55 })
     ];
 
     this.running = false;
@@ -153,6 +157,9 @@ export class Game {
       for (const collector of this.collectors) {
         collector.update(dt);
       }
+      for (const slag of this.slags) {
+        slag.update(dt);
+      }
       this.oreSpawner.update(dt, this.centrifuges);
       for (const ore of this.oreSpawner.ores) {
         const host = this.centrifuges.find((c) => c.id === ore.centrifugeId);
@@ -210,6 +217,10 @@ export class Game {
       if (host) {
         collector.render(ctx, host.x, host.y, ring ? ring.angle : 0);
       }
+    }
+    for (const slag of this.slags) {
+      const host = this.centrifuges.find((c) => c.id === slag.centrifugeId);
+      slag.render(ctx, host, this.elapsedTime);
     }
     for (const ore of this.oreSpawner.ores) {
       const host = this.centrifuges.find((c) => c.id === ore.centrifugeId);
