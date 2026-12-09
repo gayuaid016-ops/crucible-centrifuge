@@ -9,16 +9,13 @@ import {
 import { resolveOreCollisions } from './core/collision.js';
 import { InputController } from './core/input.js';
 import { FoundryRenderer } from './systems/foundryRenderer.js';
-import { Centrifuge } from './entities/centrifuge.js';
 import { OreSpawner } from './entities/ore.js';
-import { CollectorArc } from './entities/collector.js';
 import {
-  Gear,
   renderGearCouplingLinks,
   updateGearNetwork,
   propagateMomentumImpulse
 } from './entities/gear.js';
-import { SlagCrust } from './entities/slag.js';
+import { createLevel1 } from './levels/level1.js';
 
 /**
  * Core Game engine managing the HTML5 Canvas, animation loop, and rendering pipeline.
@@ -33,31 +30,16 @@ export class Game {
     this.stateManager = new GameStateManager(GAME_STATES.MAIN_MENU);
     this.currentLevelNumber = 1;
     this.foundryRenderer = new FoundryRenderer(this.logicalWidth, this.logicalHeight);
-    this.centrifuges = [
-      new Centrifuge({
-        id: 1,
-        label: 'DRUM 1',
-        x: 600,
-        y: 360,
-        isActiveControl: true,
-        rings: [
-          { id: 'ring-inner', radius: 158, thickness: 26, gearRatio: -0.5 },
-          { id: 'ring-outer', radius: 228, thickness: 28, gearRatio: 0.35 }
-        ]
-      })
-    ];
+    this.centrifuges = [];
     this.activeCentrifugeIndex = 0;
     this.oreSpawner = new OreSpawner();
-    this.collectors = [
-      new CollectorArc({ id: 'c1', centrifugeId: 1, ringId: 'ring-inner', targetType: 'iron', localAngle: 0, radius: 158 }),
-      new CollectorArc({ id: 'c2', centrifugeId: 1, ringId: 'ring-outer', targetType: 'gold', localAngle: Math.PI, radius: 228 })
-    ];
-    this.gears = [
-      new Gear({ id: 'g1', x: 600 + 255 + 24, y: 360, radius: 28, teeth: 12, driverCentrifugeId: 1, gearRatio: -1.4 })
-    ];
-    this.slags = [
-      new SlagCrust({ id: 's1', centrifugeId: 1, ringId: 'ring-outer', localAngle: 0, radius: 228, arcSpan: 0.55 })
-    ];
+    this.collectors = [];
+    this.gears = [];
+    this.slags = [];
+    this.guidedHints = [];
+    this.levelConfig = null;
+
+    this.loadLevelConfig(createLevel1());
 
     this.input = new InputController(this.canvas, {
       canInteract: () => this.stateManager.isPlaying(),
@@ -142,9 +124,33 @@ export class Game {
     this.startLevel(this.currentLevelNumber);
   }
 
+  loadLevelConfig(config) {
+    this.levelConfig = config;
+    this.currentLevelNumber = config.levelNumber;
+    this.centrifuges = config.centrifuges;
+    this.activeCentrifugeIndex = 0;
+    this.collectors = config.collectors;
+    this.gears = config.gears;
+    this.slags = config.slags;
+    this.guidedHints = config.guidedHints || [];
+
+    this.oreSpawner.reset({
+      oreTypes: config.oreTypes,
+      targets: { ...config.targets },
+      spawnInterval: config.spawnInterval,
+      maxInDrum: config.maxInDrum
+    });
+
+    // Seed initial ore immediately so drum isn't empty at t=0
+    for (const centrifuge of this.centrifuges) {
+      this.oreSpawner.spawnInCentrifuge(centrifuge, centrifuge.allowedOreTypes || config.oreTypes);
+    }
+  }
+
   startLevel(levelNum = 1) {
-    this.currentLevelNumber = levelNum === 2 ? 2 : 1;
-    this.stateManager.setState(this.stateManager.getPlayingStateForLevel(this.currentLevelNumber));
+    const config = createLevel1();
+    this.loadLevelConfig(config);
+    this.stateManager.setState(this.stateManager.getPlayingStateForLevel(config.levelNumber));
   }
 
   togglePause() {
@@ -316,5 +322,35 @@ export class Game {
       const host = this.centrifuges.find((c) => c.id === ore.centrifugeId);
       ore.render(ctx, host, this.elapsedTime);
     }
+
+    if (this.stateManager.isInLevel() && this.guidedHints.length > 0) {
+      this.renderGuidedHints(ctx);
+    }
+  }
+
+  renderGuidedHints(ctx) {
+    ctx.save();
+    const boxW = 310;
+    const boxH = 114;
+    const x = 18;
+    const y = 62;
+    ctx.fillStyle = 'rgba(18, 13, 12, 0.84)';
+    ctx.strokeStyle = 'rgba(255, 157, 46, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, boxW, boxH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffca3a';
+    ctx.font = 'bold 11px Consolas, monospace';
+    ctx.fillText('GUIDED FOUNDRY BRIEFING', x + 12, y + 18);
+
+    ctx.fillStyle = '#e8d8cd';
+    ctx.font = '11px Segoe UI, sans-serif';
+    this.guidedHints.forEach((line, idx) => {
+      ctx.fillText(line, x + 12, y + 38 + idx * 18);
+    });
+    ctx.restore();
   }
 }
