@@ -1,4 +1,5 @@
 import { Game } from './game.js';
+import { MenuController } from './ui/menu.js';
 
 function bootstrap() {
   const canvas = document.getElementById('game-canvas');
@@ -7,11 +8,25 @@ function bootstrap() {
   }
 
   const game = new Game(canvas);
+  const menu = new MenuController({
+    onStartLevel: (levelNum) => {
+      menu.hideAllMenuOverlays();
+      game.startLevel?.(levelNum);
+    },
+    onShowLevelSelect: () => {
+      menu.showLevelSelect();
+    },
+    onBackToMenu: () => {
+      menu.showMainMenu();
+    }
+  });
+
+  menu.showMainMenu();
   window.addEventListener('resize', () => game.resizeCanvas());
   game.start();
 
-  // Expose instance for debugging/inspection in dev tools without polluting gameplay
   window.__CRUCIBLE_GAME__ = game;
+  window.__CRUCIBLE_MENU__ = menu;
 }
 
 if (document.readyState === 'loading') {
