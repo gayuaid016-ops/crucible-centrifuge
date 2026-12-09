@@ -1,5 +1,6 @@
 import { CANVAS_CONFIG, COLORS } from './config.js';
 import { GAME_STATES, GameStateManager } from './core/gameState.js';
+import { applyRotationalPhysics, updateAttachedRings } from './core/physics.js';
 import { FoundryRenderer } from './systems/foundryRenderer.js';
 import { Centrifuge } from './entities/centrifuge.js';
 
@@ -113,6 +114,13 @@ export class Game {
       this.screenShake = Math.max(0, this.screenShake - dt * 28);
     }
     this.foundryRenderer.update(dt);
+
+    if (this.stateManager.isPlaying()) {
+      for (const centrifuge of this.centrifuges) {
+        applyRotationalPhysics(centrifuge, 0, dt);
+        updateAttachedRings(centrifuge, dt);
+      }
+    }
   }
 
   render() {
