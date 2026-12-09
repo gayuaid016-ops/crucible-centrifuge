@@ -1,6 +1,7 @@
 import { CANVAS_CONFIG, COLORS } from './config.js';
 import { GAME_STATES, GameStateManager } from './core/gameState.js';
 import { FoundryRenderer } from './systems/foundryRenderer.js';
+import { Centrifuge } from './entities/centrifuge.js';
 
 /**
  * Core Game engine managing the HTML5 Canvas, animation loop, and rendering pipeline.
@@ -15,6 +16,10 @@ export class Game {
     this.stateManager = new GameStateManager(GAME_STATES.MAIN_MENU);
     this.currentLevelNumber = 1;
     this.foundryRenderer = new FoundryRenderer(this.logicalWidth, this.logicalHeight);
+    this.centrifuges = [
+      new Centrifuge({ id: 1, label: 'DRUM 1', x: 600, y: 360, isActiveControl: true })
+    ];
+    this.activeCentrifugeIndex = 0;
 
     this.running = false;
     this.rafId = null;
@@ -131,5 +136,8 @@ export class Game {
 
   renderScene(ctx) {
     this.foundryRenderer.render(ctx, this.elapsedTime, this.currentLevelNumber);
+    for (let i = 0; i < this.centrifuges.length; i++) {
+      this.centrifuges[i].render(ctx, this.elapsedTime, i === this.activeCentrifugeIndex);
+    }
   }
 }
