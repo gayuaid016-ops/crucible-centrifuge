@@ -9,6 +9,7 @@ import {
 import { resolveOreCollisions } from './core/collision.js';
 import { InputController } from './core/input.js';
 import { FoundryRenderer } from './systems/foundryRenderer.js';
+import { ScoringSystem } from './systems/scoring.js';
 import { OreSpawner } from './entities/ore.js';
 import {
   renderGearCouplingLinks,
@@ -31,6 +32,9 @@ export class Game {
     this.stateManager = new GameStateManager(GAME_STATES.MAIN_MENU);
     this.currentLevelNumber = 1;
     this.foundryRenderer = new FoundryRenderer(this.logicalWidth, this.logicalHeight);
+    this.scoring = new ScoringSystem();
+    this.hud = null;
+    this.gameOverReason = '';
     this.centrifuges = [];
     this.activeCentrifugeIndex = 0;
     this.oreSpawner = new OreSpawner();
@@ -141,11 +145,38 @@ export class Game {
       spawnInterval: config.spawnInterval,
       maxInDrum: config.maxInDrum
     });
+    this.scoring.reset(config.timeLimit);
+    this.gameOverReason = '';
 
     // Seed initial ore immediately so drum isn't empty at t=0
     for (const centrifuge of this.centrifuges) {
       this.oreSpawner.spawnInCentrifuge(centrifuge, centrifuge.allowedOreTypes || config.oreTypes);
     }
+    this.syncHud();
+  }
+
+  attachHud(hud) {
+    this.hud = hud;
+    this.syncHud();
+  }
+
+  syncHud() {
+    if (!this.hud) return;
+    this.hud.setVisible(this.stateManager.isInLevel());
+    this.hud.update({
+      levelConfig: this.levelConfig,
+      scoring: this.scoring,
+      oreSpawner: this.oreSpawner,
+      activeCentrifuge: this.centrifuges[this.activeCentrifugeIndex],
+      isPaused: this.stateManager.isPaused()
+    });
+  }
+
+  areAllTargetsMet() {
+    if (!this.oreSpawner?.targets) return false;
+    return Object.entries(this.oreSpawner.targets).every(
+      ([type, target]) => (this.oreSpawner.collected[type] ?? 0) >= target
+    );
   }
 
   startLevel(levelNum = 1) {
@@ -229,6 +260,12 @@ export class Game {
     this.foundryRenderer.update(dt);
 
     if (this.stateManager.isPlaying()) {
+      const expired = this.scoring.updateTimer(dt);
+      if (expired) {
+        this.triggerGameOver('Time expired before ore separation targets were met.');
+        return;
+      }
+
       const torqueDir = this.input.getTorqueDirection();
       for (let i = 0; i < this.centrifuges.length; i++) {
         const centrifuge = this.centrifuges[i];
@@ -255,7 +292,35 @@ export class Game {
           this.handleOreCollision(colResult);
         }
       }
+
+      if (this.scoring.isIntegrityDepleted()) {
+        this.triggerGameOver('Crucible integrity fractured from repeated slag/contamination impacts.');
+        return;
+      }
+      if (this.areAllTargetsMet()) {
+        this.triggerLevelComplete();
+        return;
+      }
     }
+
+    this.hud?.updateToast(dt);
+    this.syncHud();
+  }
+
+  triggerLevelComplete() {
+    this.scoring.applyTimeBonus();
+    const completedState = this.stateManager.getCompletedStateForLevel(this.currentLevelNumber);
+    this.stateManager.setState(completedState);
+    if (this.currentLevelNumber === 2) {
+      this.stateManager.setState(GAME_STATES.FINAL_VICTORY);
+    }
+    this.syncHud();
+  }
+
+  triggerGameOver(reason) {
+    this.gameOverReason = reason;
+    this.stateManager.setState(GAME_STATES.GAME_OVER);
+    this.syncHud();
   }
 
   handleOreCollision(result) {
@@ -263,6 +328,8 @@ export class Game {
     if (kind === 'slag') {
       ore.state = 'destroyed';
       slag?.triggerImpact();
+      const penalty = this.scoring.recordSlagHit();
+      this.hud?.showToast(`SLAG IMPACT! -${penalty} PTS | -20% INTEGRITY`);
       this.triggerShake(8);
       return;
     }
@@ -275,7 +342,11 @@ export class Game {
     if (kind === 'correct') {
       collector.collectedCount++;
       this.oreSpawner.collected[ore.type] = (this.oreSpawner.collected[ore.type] ?? 0) + 1;
+      const earned = this.scoring.recordCorrectCollection(ore.spec);
+      this.hud?.showToast(`${ore.spec.name} Separated! +${earned} PTS`, 1.1);
     } else {
+      const penalty = this.scoring.recordWrongCollection();
+      this.hud?.showToast(`CONTAMINATED BIN! -${penalty} PTS`, 1.4);
       this.triggerShake(5);
     }
   }

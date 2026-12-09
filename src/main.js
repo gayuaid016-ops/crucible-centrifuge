@@ -1,5 +1,6 @@
 import { Game } from './game.js';
 import { MenuController } from './ui/menu.js';
+import { HudController } from './ui/hud.js';
 
 function bootstrap() {
   const canvas = document.getElementById('game-canvas');
@@ -8,6 +9,14 @@ function bootstrap() {
   }
 
   const game = new Game(canvas);
+  const hud = new HudController({
+    onTogglePause: () => game.togglePause(),
+    onRestart: () => game.restartLevel(),
+    onMenu: () => game.returnToMenu(),
+    onToggleMute: () => {}
+  });
+  game.attachHud(hud);
+
   const menu = new MenuController({
     onStartLevel: (levelNum) => {
       menu.hideAllMenuOverlays();
