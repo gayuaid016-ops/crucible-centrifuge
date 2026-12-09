@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G1531: Crucible Centrifuge</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- Top Industrial HUD Bar -->
+    <header id="hud-bar" class="hud-bar hidden" aria-label="Game Heads-Up Display">
+      <div class="hud-group hud-brand">
+        <span class="game-badge">G1531</span>
+        <div class="hud-title-stack">
+          <span class="hud-title">CRUCIBLE CENTRIFUGE</span>
+          <span id="hud-level-label" class="hud-subtitle">LEVEL 1 — GUIDED FOUNDRY</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-metrics">
+        <div class="metric-card">
+          <span class="metric-label">SCORE</span>
+          <span id="hud-score" class="metric-value">0000</span>
+          <span id="hud-combo" class="metric-sub">x1.0</span>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-label">TIMER</span>
+          <span id="hud-timer" class="metric-value">01:30</span>
+          <span id="hud-timer-status" class="metric-sub">NOMINAL</span>
+        </div>
+
+        <div class="metric-card metric-progress-card">
+          <span class="metric-label">ORE SEPARATION</span>
+          <div id="hud-ore-progress" class="ore-progress-list"></div>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-label">ROTATION</span>
+          <div class="rotation-readout">
+            <span id="hud-rotation-dir" class="rot-arrow">●</span>
+            <span id="hud-rotation-rpm" class="metric-value">0 RPM</span>
+          </div>
+          <span id="hud-active-drum" class="metric-sub">DRUM 1</span>
+        </div>
+
+        <div class="metric-card metric-integrity-card">
+          <span class="metric-label">INTEGRITY</span>
+          <div class="integrity-track">
+            <div id="hud-integrity-fill" class="integrity-fill" style="width: 100%"></div>
+          </div>
+          <span id="hud-integrity-text" class="metric-sub">100%</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-actions">
+        <button id="btn-mute" class="hud-btn" type="button" title="Toggle Sound">SFX: ON</button>
+        <button id="btn-pause" class="hud-btn" type="button" title="Pause (Space)">PAUSE</button>
+        <button id="btn-restart" class="hud-btn hud-btn-warn" type="button" title="Restart Level (R)">RESTART</button>
+        <button id="btn-hud-menu" class="hud-btn" type="button" title="Main Menu (Esc)">MENU</button>
+      </div>
+    </header>
+
+    <!-- Main Interactive Stage -->
+    <main class="stage-container">
+      <div class="canvas-wrapper">
+        <canvas id="game-canvas" width="1200" height="720" aria-label="Crucible Centrifuge Arena"></canvas>
+        <div id="hud-toast" class="hud-toast hidden" role="status" aria-live="polite"></div>
+      </div>
+
+      <!-- Main Menu Overlay -->
+      <section id="screen-main-menu" class="overlay-screen" aria-label="Main Menu">
+        <div class="panel foundry-panel menu-panel">
+          <div class="foundry-crest">
+            <span class="crest-code">FOUNDRY PROTOCOL // G1531</span>
+            <h1 class="game-title">CRUCIBLE CENTRIFUGE</h1>
+            <p class="game-tagline">
+              Spin molten-slag density drums, channel centrifugal momentum across coupled gear trains,
+              and separate volatile ores into outer collector rings while evading cooling slag crusts.
+            </p>
+          </div>
+
+          <div class="menu-buttons">
+            <button id="btn-start-game" class="btn btn-primary" type="button">START GAME</button>
+            <button id="btn-level-select" class="btn btn-secondary" type="button">LEVEL SELECTION</button>
+            <button id="btn-instructions" class="btn btn-secondary" type="button">INSTRUCTIONS &amp; CONTROLS</button>
+          </div>
+
+          <div id="menu-best-stats" class="menu-stats-strip">
+            <div class="stat-pill"><span>BEST SCORE</span><strong id="menu-best-score">0</strong></div>
+            <div class="stat-pill"><span>UNLOCKED</span><strong id="menu-unlocked-level">LEVEL 1</strong></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Selection Overlay -->
+      <section id="screen-level-select" class="overlay-screen hidden" aria-label="Level Selection">
+        <div class="panel foundry-panel level-panel">
+          <div class="panel-header">
+            <span class="crest-code">SMELTING HALLS</span>
+            <h2>SELECT FOUNDRY STAGE</h2>
+          </div>
+
+          <div class="level-cards">
+            <article class="level-card" data-level="1">
+              <div class="level-card-head">
+                <span class="level-badge">STAGE 01</span>
+                <span class="diff-badge diff-guided">GUIDED</span>
+              </div>
+              <h3>GUIDED FOUNDRY</h3>
+              <p>Single primary crucible drum with dual concentric collector rings. Learn centrifugal ejection, gear coupling, and slag evasion.</p>
+              <ul class="level-specs">
+                <li>Ores: Ignis Iron (Fe) &amp; Aurum Gold (Au)</li>
+                <li>Time Limit: 90s | Quota: 10 Ores</li>
+              </ul>
+              <div class="level-card-meta">
+                <span>Best: <strong id="lvl1-best-score">0</strong></span>
+                <button id="btn-play-level-1" class="btn btn-primary btn-sm" type="button">DEPLOY STAGE 1</button>
+              </div>
+            </article>
+
+            <article id="level-card-2" class="level-card" data-level="2">
+              <div class="level-card-head">
+                <span class="level-badge">STAGE 02</span>
+                <span class="diff-badge diff-hard">HARD</span>
+              </div>
+              <h3>DUAL-TARGET FOUNDRY</h3>
+              <p>Two coupled centrifuge systems linked by a central gear train. Manage opposing momentum transfer, split lanes, and dense slag hazards.</p>
+              <ul class="level-specs">
+                <li>Ores: Iron (Fe), Gold (Au), Cobalt (Co)</li>
+                <li>Time Limit: 80s | Quota: 16 Ores</li>
+              </ul>
+              <div class="level-card-meta">
+                <span>Best: <strong id="lvl2-best-score">0</strong></span>
+                <button id="btn-play-level-2" class="btn btn-primary btn-sm" type="button">DEPLOY STAGE 2</button>
+              </div>
+            </article>
+          </div>
+
+          <div class="panel-footer">
+            <button id="btn-level-back" class="btn btn-secondary" type="button">BACK TO MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instructions Overlay -->
+      <section id="screen-instructions" class="overlay-screen hidden" aria-label="Game Instructions">
+        <div class="panel foundry-panel instructions-panel">
+          <div class="panel-header">
+            <span class="crest-code">OPERATOR MANUAL</span>
+            <h2>CENTRIFUGE OPERATIONS</h2>
+          </div>
+
+          <div class="instructions-grid">
+            <div class="manual-block">
+              <h3>CORE MECHANICS</h3>
+              <ul>
+                <li><strong>Centrifugal Force:</strong> Spin a drum rapidly to fling molten ores outward through extraction chutes.</li>
+                <li><strong>Coupled Gears:</strong> Rotating a drum transfers opposite-direction momentum to collector rings and paired centrifuges.</li>
+                <li><strong>Ore Matching:</strong> Guide each ore into its color-matched collector pocket (Fe Red, Au Gold, Co Cyan).</li>
+                <li><strong>Cooling Slag Crusts:</strong> Avoid dark obsidian slag crusts. Impacts fracture crucible integrity and deduct score.</li>
+              </ul>
+            </div>
+
+            <div class="manual-block">
+              <h3>CONTROLS</h3>
+              <div class="controls-table">
+                <div><kbd>A</kbd> / <kbd>←</kbd></div><div>Spin Anticlockwise</div>
+                <div><kbd>D</kbd> / <kbd>→</kbd></div><div>Spin Clockwise</div>
+                <div><kbd>Mouse Drag</kbd></div><div>Grab &amp; Spin Any Drum Directly</div>
+                <div><kbd>Tab</kbd> / <kbd>1</kbd> <kbd>2</kbd></div><div>Switch Active Drum (Stage 2)</div>
+                <div><kbd>Space</kbd></div><div>Pause / Resume</div>
+                <div><kbd>R</kbd></div><div>Instant Restart</div>
+                <div><kbd>Esc</kbd></div><div>Return to Main Menu</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-footer">
+            <button id="btn-instructions-back" class="btn btn-primary" type="button">UNDERSTOOD</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="screen-pause" class="overlay-screen hidden" aria-label="Game Paused">
+        <div class="panel foundry-panel compact-panel">
+          <span class="crest-code">CHAMBER LOCKED</span>
+          <h2>CENTRIFUGE PAUSED</h2>
+          <p class="panel-desc">Thermal stabilizers engaged. Resume smelting when ready.</p>
+          <div class="menu-buttons">
+            <button id="btn-resume" class="btn btn-primary" type="button">RESUME (SPACE)</button>
+            <button id="btn-pause-restart" class="btn btn-secondary" type="button">RESTART STAGE (R)</button>
+            <button id="btn-pause-menu" class="btn btn-secondary" type="button">MAIN MENU (ESC)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Completed Overlay -->
+      <section id="screen-level-complete" class="overlay-screen hidden" aria-label="Level Completed">
+        <div class="panel foundry-panel compact-panel">
+          <span class="crest-code">PURIFICATION COMPLETE</span>
+          <h2 id="complete-title">STAGE 01 CLEARED</h2>
+          <div class="result-stats">
+            <div class="result-row"><span>Final Score</span><strong id="complete-score">0</strong></div>
+            <div class="result-row"><span>Time Remaining</span><strong id="complete-time">00:00</strong></div>
+            <div class="result-row"><span>Purity Accuracy</span><strong id="complete-accuracy">100%</strong></div>
+            <div class="result-row"><span>Crucible Integrity</span><strong id="complete-integrity">100%</strong></div>
+          </div>
+          <div class="menu-buttons">
+            <button id="btn-next-level" class="btn btn-primary" type="button">PROCEED TO STAGE 2</button>
+            <button id="btn-complete-replay" class="btn btn-secondary" type="button">REPLAY STAGE</button>
+            <button id="btn-complete-menu" class="btn btn-secondary" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="screen-game-over" class="overlay-screen hidden" aria-label="Game Over">
+        <div class="panel foundry-panel compact-panel danger-panel">
+          <span class="crest-code">CONTAINMENT FAILURE</span>
+          <h2>CRUCIBLE OVERRUN</h2>
+          <p id="gameover-reason" class="panel-desc">Time expired before ore separation targets were met.</p>
+          <div class="result-stats">
+            <div class="result-row"><span>Stage Score</span><strong id="gameover-score">0</strong></div>
+            <div class="result-row"><span>Ores Separated</span><strong id="gameover-ores">0 / 0</strong></div>
+          </div>
+          <div class="menu-buttons">
+            <button id="btn-gameover-retry" class="btn btn-primary" type="button">RETRY STAGE (R)</button>
+            <button id="btn-gameover-menu" class="btn btn-secondary" type="button">MAIN MENU (ESC)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Final Victory Overlay -->
+      <section id="screen-victory" class="overlay-screen hidden" aria-label="Final Victory">
+        <div class="panel foundry-panel compact-panel victory-panel">
+          <span class="crest-code">MASTER SMELTER // G1531</span>
+          <h2>FOUNDRY MASTERED</h2>
+          <p class="panel-desc">Both molten-slag centrifuge stages purified under extreme thermal pressure.</p>
+          <div class="result-stats">
+            <div class="result-row"><span>Stage 2 Score</span><strong id="victory-score">0</strong></div>
+            <div class="result-row"><span>Combined High Score</span><strong id="victory-total-score">0</strong></div>
+            <div class="result-row"><span>Time Remaining</span><strong id="victory-time">00:00</strong></div>
+            <div class="result-row"><span>Purity Accuracy</span><strong id="victory-accuracy">100%</strong></div>
+          </div>
+          <div class="menu-buttons">
+            <button id="btn-victory-replay" class="btn btn-primary" type="button">REPLAY STAGE 2</button>
+            <button id="btn-victory-levels" class="btn btn-secondary" type="button">STAGE SELECT</button>
+            <button id="btn-victory-menu" class="btn btn-secondary" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
