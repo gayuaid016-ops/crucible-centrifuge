@@ -1,6 +1,64 @@
 import { COLORS } from '../config.js';
 
 /**
+ * Represents a rotating mechanical ring surrounding a centrifuge drum.
+ */
+export class CentrifugeRing {
+  constructor(options = {}) {
+    this.id = options.id ?? 'ring-1';
+    this.radius = options.radius ?? 175;
+    this.thickness = options.thickness ?? 26;
+    this.angle = options.initialAngle ?? 0;
+    this.angularVelocity = 0;
+    this.gearRatio = options.gearRatio ?? -0.5;
+    this.label = options.label ?? '';
+    this.color = options.color ?? '#4e413b';
+  }
+
+  rotateBy(deltaAngle) {
+    this.angle += deltaAngle;
+  }
+
+  render(ctx, centrifugeX, centrifugeY) {
+    ctx.save();
+    ctx.translate(centrifugeX, centrifugeY);
+    ctx.rotate(this.angle);
+
+    // Subtle mechanical track ring
+    ctx.strokeStyle = 'rgba(130, 108, 96, 0.28)';
+    ctx.lineWidth = this.thickness;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Inner & outer metallic rail edges
+    ctx.strokeStyle = 'rgba(166, 143, 130, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius - this.thickness / 2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius + this.thickness / 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Rotational index ticks so ring spin is visually crisp
+    ctx.strokeStyle = 'rgba(255, 190, 110, 0.35)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI * 2) / 8;
+      const rIn = this.radius - this.thickness * 0.35;
+      const rOut = this.radius + this.thickness * 0.35;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
+      ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
+
+/**
  * Represents a molten-slag centrifuge machine with an inner rotating density drum,
  * radial extraction chutes, and concentric mechanical housings.
  */
@@ -23,9 +81,35 @@ export class Centrifuge {
     this.chuteWidth = options.chuteWidth ?? 0.38;
 
     // Concentric rings attached to or coupled with this centrifuge
-    this.rings = [];
+    this.rings = (options.rings ?? []).map((r) =>
+      r instanceof CentrifugeRing ? r : new CentrifugeRing(r)
+    );
     this.isActiveControl = Boolean(options.isActiveControl);
     this.pulsePhase = 0;
+  }
+
+  addRing(ringConfig) {
+    const ring = ringConfig instanceof CentrifugeRing ? ringConfig : new CentrifugeRing(ringConfig);
+    this.rings.push(ring);
+    return ring;
+  }
+
+  /**
+   * Returns world angles of all extraction chutes on this drum.
+   */
+  getWorldChuteAngles() {
+    return this.chuteAngles.map((localAngle) => this.angle + localAngle);
+  }
+
+  /**
+   * Checks whether a local angle relative to the drum aligns with an extraction chute.
+   */
+  isAngleInChute(worldAngle) {
+    return this.chuteAngles.some((localAngle) => {
+      const chuteWorld = this.angle + localAngle;
+      const diff = Math.atan2(Math.sin(worldAngle - chuteWorld), Math.cos(worldAngle - chuteWorld));
+      return Math.abs(diff) <= this.chuteWidth * 0.5;
+    });
   }
 
   containsPoint(px, py) {
@@ -62,6 +146,21 @@ export class Centrifuge {
     ctx.beginPath();
     ctx.arc(0, 0, this.outerRadius + 10, 0, Math.PI * 2);
     ctx.stroke();
+
+    // Render concentric rotating mechanical rings
+    for (const ring of this.rings) {
+      ring.render(ctx, 0, 0);
+    }
+
+    // Centrifugal RPM readiness arc around the drum
+    const speedRatio = Math.min(1, Math.abs(this.angularVelocity) / this.maxVelocity);
+    if (speedRatio > 0.03) {
+      ctx.strokeStyle = speedRatio >= 0.18 ? '#ffae42' : '#7a6357';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, this.drumRadius + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * speedRatio);
+      ctx.stroke();
+    }
 
     // Inner density drum (rotated by this.angle)
     this.drawDensityDrum(ctx, time, glowPulse);
