@@ -1,0 +1,19 @@
+{
+  "name": "crucible-centrifuge",
+  "version": "1.0.0",
+  "description": "G1531: Crucible Centrifuge — Spin-driven molten-slag centrifuge action-puzzle game built with HTML5 Canvas and Vanilla JavaScript.",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs",
+    "start": "node scripts/dev-server.mjs --no-open",
+    "test": "node --test tests/game.test.js"
+  },
+  "keywords": [
+    "html5",
+    "canvas",
+    "game",
+    "action-puzzle",
+    "vanilla-javascript"
+  ],
+  "license": "MIT"
+}
