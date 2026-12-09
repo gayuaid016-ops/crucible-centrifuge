@@ -56,6 +56,13 @@ export class MenuController {
       this.hideAllMenuOverlays();
       this.showMainMenu();
     });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && !this.screens.instructions?.classList.contains('hidden')) {
+        this.hideAllMenuOverlays();
+        this.showMainMenu();
+      }
+    });
   }
 
   hideAllMenuOverlays() {
