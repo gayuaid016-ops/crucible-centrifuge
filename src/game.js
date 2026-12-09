@@ -3,7 +3,8 @@ import { GAME_STATES, GameStateManager } from './core/gameState.js';
 import {
   applyRotationalPhysics,
   updateAttachedRings,
-  stepOreCentrifugalPhysics
+  stepOreCentrifugalPhysics,
+  normalizeAngle
 } from './core/physics.js';
 import { resolveOreCollisions } from './core/collision.js';
 import { InputController } from './core/input.js';
@@ -11,7 +12,12 @@ import { FoundryRenderer } from './systems/foundryRenderer.js';
 import { Centrifuge } from './entities/centrifuge.js';
 import { OreSpawner } from './entities/ore.js';
 import { CollectorArc } from './entities/collector.js';
-import { Gear, renderGearCouplingLinks, updateGearNetwork } from './entities/gear.js';
+import {
+  Gear,
+  renderGearCouplingLinks,
+  updateGearNetwork,
+  propagateMomentumImpulse
+} from './entities/gear.js';
 import { SlagCrust } from './entities/slag.js';
 
 /**
@@ -54,6 +60,11 @@ export class Game {
     ];
 
     this.input = new InputController(this.canvas, {
+      canInteract: () => this.stateManager.isPlaying(),
+      clientToLogical: (cx, cy) => this.clientToLogical(cx, cy),
+      findCentrifugeAt: (x, y) => this.findCentrifugeAt(x, y),
+      getCentrifugeByIndex: (idx) => this.centrifuges[idx],
+      onDragRotate: (idx, deltaAngle, dt) => this.handleDragRotate(idx, deltaAngle, dt),
       onTogglePause: () => this.togglePause(),
       onRestart: () => {
         if (this.stateManager.isInLevel() || this.state === GAME_STATES.GAME_OVER) {
@@ -77,6 +88,48 @@ export class Game {
 
   get state() {
     return this.stateManager.current;
+  }
+
+  findCentrifugeAt(x, y) {
+    let bestIdx = -1;
+    let bestDist = Infinity;
+    for (let i = 0; i < this.centrifuges.length; i++) {
+      const c = this.centrifuges[i];
+      const d = Math.hypot(x - c.x, y - c.y);
+      if (c.containsPoint(x, y) && d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx === -1 && this.centrifuges.length > 0) {
+      // Fall back to nearest centrifuge if user drags near the arena margin
+      for (let i = 0; i < this.centrifuges.length; i++) {
+        const c = this.centrifuges[i];
+        const d = Math.hypot(x - c.x, y - c.y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+    }
+    return bestIdx >= 0 ? { index: bestIdx, centrifuge: this.centrifuges[bestIdx] } : null;
+  }
+
+  handleDragRotate(index, deltaAngle, dt) {
+    const centrifuge = this.centrifuges[index];
+    if (!centrifuge) return;
+
+    const prevVel = centrifuge.angularVelocity;
+    const clampedDelta = Math.max(-0.45, Math.min(0.45, deltaAngle));
+    centrifuge.angle = normalizeAngle(centrifuge.angle + clampedDelta);
+
+    const instantVel = Math.max(
+      -centrifuge.maxVelocity,
+      Math.min(centrifuge.maxVelocity, clampedDelta / Math.max(0.012, dt))
+    );
+    centrifuge.angularVelocity = centrifuge.angularVelocity * 0.45 + instantVel * 0.55;
+    const deltaVel = centrifuge.angularVelocity - prevVel;
+    propagateMomentumImpulse(centrifuge.id, deltaVel, this.gears, this.centrifuges);
   }
 
   selectCentrifuge(index) {
