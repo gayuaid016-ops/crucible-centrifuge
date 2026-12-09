@@ -28,6 +28,14 @@ function bootstrap() {
       screens.hideAll();
       game.restartLevel();
     },
+    onNextLevel: () => {
+      screens.hideAll();
+      game.startLevel(2);
+    },
+    onLevelSelect: () => {
+      screens.hideAll();
+      game.openLevelSelect();
+    },
     onMenu: () => {
       screens.hideAll();
       game.returnToMenu();
@@ -66,6 +74,19 @@ function bootstrap() {
       screens.hideAll();
     } else if (nextState === GAME_STATES.LEVEL_1_PAUSED || nextState === GAME_STATES.LEVEL_2_PAUSED) {
       screens.showPause();
+    } else if (nextState === GAME_STATES.LEVEL_1_COMPLETED) {
+      screens.showLevelComplete(1, game.scoring);
+    } else if (nextState === GAME_STATES.GAME_OVER) {
+      screens.showGameOver({
+        reason: game.gameOverReason,
+        scoring: game.scoring,
+        oreSpawner: game.oreSpawner
+      });
+    } else if (nextState === GAME_STATES.FINAL_VICTORY) {
+      screens.showVictory({
+        scoring: game.scoring,
+        totalHighScore: game.scoring.score
+      });
     }
   });
 
